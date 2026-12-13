@@ -45,7 +45,7 @@ sealed interface SessionState {
 }
 
 /**
- * The one connection to the hub of the app, shared by every screen (research R1). It runs while at
+ * The one connection to the hub of the app, shared by every screen. It runs while at
  * least one visible screen holds the session ([acquire]/[release]) and an address exists.
  *
  * It follows the hub's event stream (MOB-010): opens it, reads the whole state once, then applies

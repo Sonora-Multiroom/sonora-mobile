@@ -52,7 +52,7 @@ class AppGraph(
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** The one connection to the hub of the app, shared by every screen (research R1). */
+    /** The one connection to the hub of the app, shared by every screen. */
     val session = HubSession(addressStore, repositoryFactory, appScope, clientId = clientIdStore::clientId)
 
     /** Whether the hub offers radio; asked when Start Playback opens (MOB-009). */

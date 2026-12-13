@@ -101,7 +101,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 
 | # | Setup (`curl`) | Do | Expect |
 |---|---|---|---|
-| R1 | `STREAM` on `SOLO`; one room off if the hub has one | Compare Rooms with `GET /routes` and `/outputs` | One card per playing room; group cards list members; Idle section; off rooms "Off", unplugged ones "Not connected"; "N of M rooms in use" right |
+| R1 | `STREAM` on `SOLO`; one room off if the hub has one | Compare Rooms with `GET /routes` and `/outputs` | One card per playback; group cards list members; Idle section; off rooms "Off", unplugged ones "Not connected"; "N of M rooms in use" right |
 | R2 | — | Change a volume and start a route by `curl` | The screen follows within a refresh |
 | R3 | — | Home for 30 s, then back. **User or logs**: hub access log, Loki, or LU5 through the proxy | No `/api/v2` requests while in the background; one read on return. `n/a` if no source is available |
 | R4 | `STREAM` on `GROUP`, members at different volumes (e.g. 4 and 2) | Drag the group pill | Members keep their ratio (`GET /outputs`); no `PUT /groups/{id}/volume` |
