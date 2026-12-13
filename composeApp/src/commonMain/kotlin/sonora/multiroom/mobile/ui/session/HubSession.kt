@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,6 +77,9 @@ class HubSession(
 
     private var holders = 0
     private var loop: Job? = null
+
+    /** Waiting out [RELEASE_GRACE_MILLIS] after the last release, the loop still running. */
+    private var closing: Job? = null
     private var lastSuccessAt: Long? = null
 
     /**
@@ -95,19 +99,28 @@ class HubSession(
         restartLoop()
     }
 
-    /** A screen became visible. Going from 0 to 1 holders connects at once. */
+    /** A screen became visible. Going from 0 to 1 holders connects at once, unless still connected. */
     fun acquire() {
         holders++
-        if (holders == 1) restartLoop()
+        if (holders > 1) return
+        if (closing?.isActive == true) closing?.cancel() else restartLoop()
+        closing = null
     }
 
-    /** A screen left the foreground. The last release closes the stream and cancels any refresh. */
+    /**
+     * A screen left the foreground. The last release closes the stream and cancels any refresh,
+     * a moment later: on the way to another screen the one being left can let go before the next
+     * takes hold, and that must not open a new stream.
+     */
     fun release() {
         if (holders == 0) return
         holders--
         if (holders == 0) {
-            loop?.cancel()
-            loop = null
+            closing = scope.launch {
+                delay(RELEASE_GRACE_MILLIS)
+                loop?.cancel()
+                loop = null
+            }
         }
     }
 
@@ -131,6 +144,8 @@ class HubSession(
     }
 
     private fun restartLoop() {
+        closing?.cancel()
+        closing = null
         loop?.cancel()
         loop = null
         // A stale signal is moot: starting the loop reads anyway.
@@ -318,6 +333,9 @@ class HubSession(
 
     companion object {
         const val POLL_INTERVAL_MILLIS = 2500L
+
+        /** How long the connection outlives the last release. */
+        const val RELEASE_GRACE_MILLIS = 1_000L
 
         /** Before each new stream after a lost one: at once, then further apart. */
         private val RECONNECT_WAITS = longArrayOf(0, 1_000, 2_500)

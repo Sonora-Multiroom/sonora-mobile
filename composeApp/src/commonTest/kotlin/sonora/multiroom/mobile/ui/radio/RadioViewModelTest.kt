@@ -357,6 +357,7 @@ class RadioViewModelTest {
         factory.last.stationsResult = { _, o -> page(o) }
         // The session was live once and still says so, but no screen holds it now.
         session.acquire(); runCurrent(); session.release()
+        advanceTimeBy(1_000); runCurrent()
         val vm = RadioViewModel(
             SavedStateHandle(), session, RadioAvailability(session, backgroundScope), StationPicker(), InMemoryRadioStore(),
         ) { "" }

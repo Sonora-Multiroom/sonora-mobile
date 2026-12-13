@@ -324,6 +324,7 @@ class RoomsViewModelControlsTest {
     fun anActionCompletingAfterPollingStoppedStartsNoRefresh() = runViewModelTest {
         val s = live()
         s.vm.onHidden()
+        advanceTimeBy(1_000); runCurrent()
         val before = s.repo.snapshotCalls
         s.repo.actionDelayMs = 100
         s.vm.onCardAction("r1")

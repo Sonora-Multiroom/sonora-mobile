@@ -26,8 +26,9 @@ timer. A block without `event` is ignored.
 
 ## `HubSession`
 
-Runs while a screen holds it (`acquire`/`release`) and an address is saved. Releasing the last holder
-cancels everything, the stream included.
+Runs while a screen holds it (`acquire`/`release`) and an address is saved. The last release cancels
+everything, the stream included, after 1 s: the screen being left can let go before the next one takes
+hold (seen on a phone going from Settings to Rooms), and that must not open a new stream.
 
 | Mode | Does | Leaves to |
 |---|---|---|

@@ -353,7 +353,7 @@ class HubSessionTest {
         advanceTimeBy(1000)
         assertEquals(1, s.repo.concurrentSnapshots)
         s.session.release()
-        runCurrent()
+        advanceTimeBy(1_000); runCurrent()
         assertEquals(0, s.repo.concurrentSnapshots)
         advanceTimeBy(10_000); runCurrent()
         assertNull(s.connected().snapshot)
@@ -714,15 +714,40 @@ class HubSessionTest {
     }
 
     @Test
+    fun aScreenHandingOverToAnotherKeepsTheStream() = runTest {
+        val s = following()
+        // The screen being left lets go before the next one takes hold.
+        s.session.release()
+        advanceTimeBy(999); runCurrent()
+        s.session.acquire(); runCurrent()
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(1, s.repo.streamCalls)
+        assertEquals(1, s.repo.openStreams)
+        assertEquals(1, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun theStreamIsClosedASecondAfterTheLastRelease() = runTest {
+        val s = following()
+        s.session.release()
+        advanceTimeBy(999); runCurrent()
+        assertEquals(1, s.repo.openStreams)
+        advanceTimeBy(1); runCurrent()
+        assertEquals(0, s.repo.openStreams)
+    }
+
+    @Test
     fun releaseClosesTheStreamAndAcquireOpensANewOneAndReads() = runTest {
         val s = following()
-        s.session.release(); runCurrent()
+        s.session.release()
+        advanceTimeBy(1_000); runCurrent()
         assertEquals(0, s.repo.openStreams)
         advanceTimeBy(60_000); runCurrent()
         assertEquals(1, s.repo.streamCalls)
         assertEquals(1, s.repo.snapshotCalls)
         s.session.acquire(); runCurrent()
-        assertEquals(60_000L, s.repo.streamTimes.last())
+        assertEquals(61_000L, s.repo.streamTimes.last())
         opened(s)
         assertEquals(2, s.repo.snapshotCalls)
         s.session.release()
@@ -738,7 +763,7 @@ class HubSessionTest {
         }
         lose(s, StreamEnd.Failed)
         s.session.release()
-        advanceTimeBy(100)
+        advanceTimeBy(1_000); runCurrent()
         s.session.acquire(); runCurrent()
         assertEquals(currentTime, s.repo.streamTimes.last())
 
@@ -789,6 +814,7 @@ class HubSessionTest {
         val s = setup()
         s.session.acquire(); runCurrent()
         s.session.release()
+        advanceTimeBy(1_000); runCurrent()
         s.session.acquire(); runCurrent()
         assertEquals(2, s.repo.streamCalls)
         val other = HubAddress("http://other:8080")
