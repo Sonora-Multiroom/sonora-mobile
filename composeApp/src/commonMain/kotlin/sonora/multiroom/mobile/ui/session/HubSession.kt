@@ -4,6 +4,7 @@ import sonora.multiroom.mobile.data.HubAddressStore
 import sonora.multiroom.mobile.data.HubRepository
 import sonora.multiroom.mobile.data.HubRepositoryFactory
 import sonora.multiroom.mobile.data.HubResult
+import sonora.multiroom.mobile.data.randomClientId
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +53,7 @@ class HubSession(
     private val scope: CoroutineScope,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val pollIntervalMillis: Long = POLL_INTERVAL_MILLIS,
+    private val clientId: suspend () -> String = { processClientId },
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.Initial)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -155,5 +157,8 @@ class HubSession(
 
     companion object {
         const val POLL_INTERVAL_MILLIS = 2500L
+
+        /** For a session given no stored id: one per process. */
+        private val processClientId by lazy { randomClientId() }
     }
 }

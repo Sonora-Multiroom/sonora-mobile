@@ -26,6 +26,12 @@ internal val HubJson = Json {
 
 internal const val HUB_TIMEOUT_MILLIS = 3000L
 
+/** An event stream with nothing for this long, two of the hub's 5 s keep-alives, is lost. */
+internal const val STREAM_SILENCE_MILLIS = 10_000L
+
+/** How long to wait before asking for the stream again when a refusal names no delay. */
+internal const val STREAM_RETRY_MILLIS = 30_000L
+
 /** `POST /api/v2/play`: the hub fetches and resolves the link before it answers (FR-014). */
 internal const val LINK_TIMEOUT_MILLIS = 30_000L
 

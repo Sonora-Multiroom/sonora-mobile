@@ -3,6 +3,7 @@ package sonora.multiroom.mobile.data
 import sonora.multiroom.mobile.domain.Country
 import sonora.multiroom.mobile.domain.ExtensionInventory
 import sonora.multiroom.mobile.domain.HubAddress
+import sonora.multiroom.mobile.domain.HubChange
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.Language
 import sonora.multiroom.mobile.domain.Route
@@ -10,6 +11,7 @@ import sonora.multiroom.mobile.domain.StationPage
 import sonora.multiroom.mobile.domain.StationQuery
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.domain.TagPage
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The only boundary between the app and the hub (Constitution I). There is deliberately no group
@@ -18,6 +20,14 @@ import sonora.multiroom.mobile.domain.TagPage
 interface HubRepository {
     /** The five GETs, run concurrently; [HubResult.Ok] only if all succeed. */
     suspend fun snapshot(): HubResult<HubSnapshot>
+
+    /**
+     * The hub's event stream (MOB-010, HUB-046). A cold flow: one collection is one stream, and
+     * cancelling it closes the connection. It never throws except for cancellation and always ends
+     * with exactly one [StreamSignal.Ended]. Nothing is replayed, so the whole state is read after
+     * [StreamSignal.Opened]. [clientId] makes a new stream replace this client's old one.
+     */
+    fun events(clientId: String): Flow<StreamSignal>
 
     /** [volume] is clamped to 0..100. */
     suspend fun setRoomVolume(roomId: String, volume: Int): HubResult<Unit>
@@ -90,6 +100,34 @@ interface HubRepository {
 
     /** One page of tags, largest first; [name] is part of a tag's name, already cleaned, or null. */
     suspend fun radioTags(name: String?, offset: Int): HubResult<TagPage>
+}
+
+/** What [HubRepository.events] emits. */
+sealed interface StreamSignal {
+    /** The stream is open: every later change follows on it. */
+    data object Opened : StreamSignal
+
+    data class Change(val change: HubChange) : StreamSignal
+
+    /** The last signal of the flow. */
+    data class Ended(val end: StreamEnd) : StreamSignal
+}
+
+sealed interface StreamEnd {
+    /** The hub ended an open stream, or the connection broke. */
+    data object Closed : StreamEnd
+
+    /** Nothing at all, keep-alives included, for two of the hub's keep-alive intervals. */
+    data object Silent : StreamEnd
+
+    /** The stream could not be opened. */
+    data object Failed : StreamEnd
+
+    /** The hub answers but gives no stream: it has none, or its messages do not arrive. */
+    data object NotOffered : StreamEnd
+
+    /** Not now: every place is taken, or the hub is stopping. */
+    data class Refused(val retryAfterMillis: Long) : StreamEnd
 }
 
 sealed interface HubResult<out T> {

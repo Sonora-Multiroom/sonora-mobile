@@ -27,10 +27,31 @@ import sonora.multiroom.mobile.hub.generated.models.PauseRequest
 import sonora.multiroom.mobile.hub.generated.models.PlaybackRequest
 import sonora.multiroom.mobile.hub.generated.models.TransferRequest
 import sonora.multiroom.mobile.hub.generated.models.VolumeRequest
+import sonora.multiroom.mobile.domain.inStartOrder
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The only class that touches the generated client (Constitution I). */
 class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository {
@@ -83,11 +104,106 @@ class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository
             HubSnapshot(
                 rooms = (o.await() as HubResult.Ok).value.mapNotNull { it.toRoom() },
                 groups = (g.await() as HubResult.Ok).value.mapNotNull { it.toGroup() },
-                routes = (r.await() as HubResult.Ok).value.mapNotNull { it.toRoute() },
+                routes = (r.await() as HubResult.Ok).value.mapNotNull { it.toRoute() }.inStartOrder(),
                 sources = (i.await() as HubResult.Ok).value.mapNotNull { it.toSource() },
                 masterMuted = (m.await() as HubResult.Ok).value.muted ?: false,
             ),
         )
+    }
+
+    // Written by hand: a generated call returns only when the body ends, and this one never does.
+    private val streaming = client.config {
+        install(HttpTimeout) {
+            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+            socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+            connectTimeoutMillis = HUB_TIMEOUT_MILLIS
+        }
+    }
+    private val eventsUrl = address.baseUrl + "/api/v2/events"
+
+    override fun events(clientId: String): Flow<StreamSignal> = channelFlow {
+        val wire = Channel<Wire>(Channel.BUFFERED)
+        // Only reads. The time limits are applied here, apart from the socket.
+        val reader = launch {
+            try {
+                readStream(clientId, wire)
+            } catch (e: CancellationException) {
+                // Rethrows when this reader was cancelled; otherwise the body failed.
+                currentCoroutineContext().ensureActive()
+            } catch (e: Exception) {
+                // The end of the channel says enough.
+            } finally {
+                wire.close()
+            }
+        }
+        val end = follow(wire) { send(it) }
+        reader.cancel()
+        send(StreamSignal.Ended(end))
+    }
+
+    private suspend fun readStream(clientId: String, wire: SendChannel<Wire>) {
+        streaming.prepareGet(eventsUrl) {
+            parameter("clientId", clientId)
+            header(HttpHeaders.Accept, ContentType.Text.EventStream.toString())
+            // A compressed stream would arrive in blocks instead of message by message.
+            header(HttpHeaders.AcceptEncoding, "identity")
+        }.execute { response ->
+            val answer = Wire.Answer(response.status.value, response.contentType(), response.headers[HttpHeaders.RetryAfter])
+            wire.send(answer)
+            if (answer.refusal() != null) return@execute
+            val body = response.bodyAsChannel()
+            while (true) wire.send(Wire.Line(body.readUTF8Line() ?: break))
+        }
+    }
+
+    /** Turns what arrives into signals until the stream is over; returns how it ended. */
+    private suspend fun follow(wire: ReceiveChannel<Wire>, emit: suspend (StreamSignal) -> Unit): StreamEnd {
+        val parser = SseParser()
+        var answered = false
+
+        // Up to `hub.info`, which the answer and the first message share one short limit for.
+        var failure: StreamEnd? = null
+        val inTime = withTimeoutOrNull(HUB_TIMEOUT_MILLIS) {
+            val answer = wire.receiveCatching().getOrNull() as? Wire.Answer
+            failure = if (answer == null) StreamEnd.Failed else answer.refusal()
+            if (failure != null) return@withTimeoutOrNull
+            answered = true
+            while (true) {
+                val line = wire.receiveCatching().getOrNull() as? Wire.Line
+                if (line == null) {
+                    failure = StreamEnd.Failed
+                    break
+                }
+                if (parser.feed(line.text)?.event == "hub.info") break
+            }
+        } != null
+        // A hub that answers while its messages are held back is not unreachable.
+        if (!inTime) return if (answered) StreamEnd.NotOffered else StreamEnd.Failed
+        failure?.let { return it }
+        emit(StreamSignal.Opened)
+
+        while (true) {
+            val received = withTimeoutOrNull(STREAM_SILENCE_MILLIS) { wire.receiveCatching() } ?: return StreamEnd.Silent
+            val line = received.getOrNull() as? Wire.Line ?: return StreamEnd.Closed
+            val event = parser.feed(line.text) ?: continue
+            toHubChange(event.event, event.data)?.let { emit(StreamSignal.Change(it)) }
+        }
+    }
+
+    /** What the reader of the stream hands on. */
+    private sealed interface Wire {
+        class Answer(val status: Int, val contentType: ContentType?, val retryAfter: String?) : Wire {
+            /** Null when this answer is a stream. */
+            fun refusal(): StreamEnd? = when {
+                status == HttpStatusCode.OK.value && contentType?.match(ContentType.Text.EventStream) == true -> null
+                status >= HttpStatusCode.InternalServerError.value -> StreamEnd.Refused(
+                    retryAfter?.trim()?.toLongOrNull()?.coerceIn(0, SECONDS_PER_DAY)?.times(1000) ?: STREAM_RETRY_MILLIS,
+                )
+                else -> StreamEnd.NotOffered
+            }
+        }
+
+        class Line(val text: String) : Wire
     }
 
     // Response bodies are ignored: the next refresh is the confirmation. There is deliberately no
@@ -216,6 +332,8 @@ class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository
             is HubResult.Ok -> HubResult.Ok(result.value.toTagPage())
         }
 }
+
+private const val SECONDS_PER_DAY = 86_400L
 
 class KtorHubRepositoryFactory(private val client: HttpClient) : HubRepositoryFactory {
     override fun create(address: HubAddress): HubRepository = KtorHubRepository(address, client)

@@ -1,5 +1,7 @@
 package sonora.multiroom.mobile
 
+import sonora.multiroom.mobile.data.ClientIdStore
+import sonora.multiroom.mobile.data.DataStoreClientIdStore
 import sonora.multiroom.mobile.data.DataStoreHubAddressStore
 import sonora.multiroom.mobile.data.DataStoreRadioStore
 import sonora.multiroom.mobile.data.RadioStore
@@ -34,19 +36,24 @@ import kotlinx.coroutines.SupervisorJob
 class AppGraph(
     val addressStore: HubAddressStore,
     val radioStore: RadioStore,
+    clientIdStore: ClientIdStore,
     val repositoryFactory: HubRepositoryFactory = KtorHubRepositoryFactory(createHubHttpClient(httpEngine().create())),
 ) {
-    /** Production wiring: the platform only supplies where the preferences file lives. */
-    constructor(dataStorePath: String) : this(createPreferencesDataStore(dataStorePath))
+    /**
+     * Production wiring: the platform only supplies where the two preferences files live.
+     * [clientIdPath] must be a file that backups leave out.
+     */
+    constructor(dataStorePath: String, clientIdPath: String) :
+        this(createPreferencesDataStore(dataStorePath), createPreferencesDataStore(clientIdPath))
 
     // One DataStore for the one preferences file, shared by both stores.
-    private constructor(dataStore: DataStore<Preferences>) :
-        this(DataStoreHubAddressStore(dataStore), DataStoreRadioStore(dataStore))
+    private constructor(dataStore: DataStore<Preferences>, clientIds: DataStore<Preferences>) :
+        this(DataStoreHubAddressStore(dataStore), DataStoreRadioStore(dataStore), DataStoreClientIdStore(clientIds))
 
-    /** The one poll loop of the app, shared by every screen (research R1). */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    val session = HubSession(addressStore, repositoryFactory, appScope)
+    /** The one connection to the hub of the app, shared by every screen (research R1). */
+    val session = HubSession(addressStore, repositoryFactory, appScope, clientId = clientIdStore::clientId)
 
     /** Whether the hub offers radio; asked when Start Playback opens (MOB-009). */
     val radioAvailability = RadioAvailability(session, appScope)

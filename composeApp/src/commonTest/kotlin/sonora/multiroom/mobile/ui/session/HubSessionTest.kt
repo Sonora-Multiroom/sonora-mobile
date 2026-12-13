@@ -5,12 +5,15 @@ import sonora.multiroom.mobile.data.HubRepository
 import sonora.multiroom.mobile.data.HubRepositoryFactory
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
+import sonora.multiroom.mobile.data.StreamEnd
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.ui.rooms.FakeFactory
 import sonora.multiroom.mobile.ui.rooms.oneRoomSnapshot
 import sonora.multiroom.mobile.ui.rooms.unreachable
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -39,6 +42,10 @@ private class CountingFactory : HubRepositoryFactory {
             }
 
             override suspend fun snapshot(): HubResult<HubSnapshot> = fail()
+            override fun events(clientId: String) = flow<StreamSignal> {
+                calls++
+                emit(StreamSignal.Ended(StreamEnd.Failed))
+            }
             override suspend fun setRoomVolume(roomId: String, volume: Int) = fail()
             override suspend fun stopRoute(routeId: String) = fail()
             override suspend fun setRoutePaused(routeId: String, paused: Boolean) = fail()

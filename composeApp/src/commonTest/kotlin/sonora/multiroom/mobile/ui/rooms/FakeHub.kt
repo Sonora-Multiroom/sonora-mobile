@@ -4,6 +4,8 @@ import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubRepository
 import sonora.multiroom.mobile.data.HubRepositoryFactory
 import sonora.multiroom.mobile.data.HubResult
+import sonora.multiroom.mobile.data.StreamEnd
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.domain.Country
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
@@ -14,7 +16,10 @@ import sonora.multiroom.mobile.domain.StationPage
 import sonora.multiroom.mobile.domain.StationQuery
 import sonora.multiroom.mobile.domain.TagPage
 import sonora.multiroom.mobile.domain.Target
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /** A snapshot with a single room, enough to produce `RoomsContent.Rooms`. */
 val oneRoomSnapshot = HubSnapshot(
@@ -44,6 +49,52 @@ class FakeRepository(private val time: () -> Long) : HubRepository {
             return snapshotResult()
         } finally {
             concurrentSnapshots--
+        }
+    }
+
+    // ---- The event stream (MOB-010) ------------------------------------------------------
+
+    private var following = false
+    private val streams = mutableListOf<Channel<StreamSignal>>()
+
+    /** The client id and the time of every stream asked for. */
+    val streamClientIds = mutableListOf<String>()
+    val streamTimes = mutableListOf<Long>()
+    val streamCalls get() = streamTimes.size
+    var openStreams = 0
+    var cancelledStreams = 0
+
+    /** From now on each stream stays open and gets what the test [send]s. */
+    fun followStream() {
+        following = true
+    }
+
+    /** Sends on the newest stream. */
+    fun send(signal: StreamSignal) {
+        streams.last().trySend(signal)
+    }
+
+    /** Without [followStream] the hub offers no stream, so the session polls. */
+    override fun events(clientId: String): Flow<StreamSignal> = flow {
+        streamClientIds += clientId
+        streamTimes += time()
+        if (!following) {
+            emit(StreamSignal.Ended(StreamEnd.NotOffered))
+            return@flow
+        }
+        val channel = Channel<StreamSignal>(Channel.UNLIMITED)
+        streams += channel
+        openStreams++
+        var ended = false
+        try {
+            for (signal in channel) {
+                ended = signal is StreamSignal.Ended
+                emit(signal)
+                if (ended) break
+            }
+        } finally {
+            openStreams--
+            if (!ended) cancelledStreams++
         }
     }
 

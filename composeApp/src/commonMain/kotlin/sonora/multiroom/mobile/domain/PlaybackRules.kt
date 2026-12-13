@@ -141,7 +141,7 @@ internal fun cardStatus(route: Route, uri: String?): CardStatus = when (route.st
 /**
  * Room id -> the first live route occupying it. A route occupies the rooms the hub lists, else its
  * room or every known member of its group ([occupiedRooms]). Rooms and Now Playing show one
- * playback per room, so the first one wins.
+ * playback per room, so the one that started first wins ([inStartOrder]).
  */
 internal fun occupancy(snapshot: HubSnapshot): Map<String, Route> {
     val rooms = snapshot.rooms.associateBy { it.id }
@@ -156,7 +156,7 @@ internal fun occupancy(snapshot: HubSnapshot): Map<String, Route> {
 }
 
 /**
- * Room id -> every live route covering it, in hub order (API 0.1.21 lets a room carry several). A
+ * Room id -> every live route covering it, in start order (API 0.1.21 lets a room carry several). A
  * route covers the rooms the hub lists, else its room or every known member of its group
  * ([occupiedRooms]). Start Playback and Settings use this; Rooms and Now Playing keep [occupancy].
  */
