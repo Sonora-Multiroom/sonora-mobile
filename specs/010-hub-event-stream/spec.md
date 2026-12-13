@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: Backlog item [Follow the hub's event stream instead of polling](../../docs/backlog/hub-event-stream.md)
+**Input**: Backlog item "Follow the hub's event stream instead of polling"
 (MOB-010; adopts HUB-046, API 0.1.38)
 
 ## Overview

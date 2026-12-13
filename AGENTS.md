@@ -28,11 +28,13 @@ settings.gradle.kts, build.gradle.kts, gradle/libs.versions.toml, gradlew
 api/openapi.json                       # hub contract, input to code generation
 composeApp/
   src/commonMain/kotlin/               # theme, API client wrapper, repository, screens
-    .../ui/session/                    # state shared by screens: HubSession (the one poll loop,
+    .../ui/session/                    # state shared by screens: HubSession (the one reader of the
+                                       #   hub: follows the event stream and polls as a fallback,
                                        #   acquire/release per visible screen), VolumeDragController,
                                        #   AppMessages, SettingsActions (switch and removal requests
                                        #   that outlive the screen), SettingsNavigator (selected
-                                       #   Settings tab). Screens never run their own loop.
+                                       #   Settings tab). Screens never read the hub's state in a loop
+                                       #   of their own (extensions excepted, see "Endpoints").
                                        #   Radio (MOB-009): RadioAvailability (does the hub offer
                                        #   radio, asked when Start Playback opens), StationPicker
                                        #   (hands a chosen station back), RecentStationTracker
@@ -194,6 +196,7 @@ Record the build (CI build number and commit), the device and each row's evidenc
 
 | Screen | Calls |
 |---|---|
+| Every screen (MOB-010) | `GET /api/v2/events?clientId=…`: one stream, owned by `HubSession`, while a screen is visible. The `clientId` is random, made once per install and kept out of backups. The Rooms reads below are made after every connect, after the app's own actions, and every 2.5 s only while there is no stream |
 | Rooms | `GET /api/v2/outputs`, `/groups`, `/routes`, `/inputs`, `GET/PUT /api/v2/master-mute`. Outputs, groups and inputs are requested with `includeDisabled=true`; the hub omits disabled ones by default, and Rooms must show them as "Off" |
 | Volume / mute | `PUT /api/v2/outputs/{id}/volume` `{volume}`, `.../mute` `{muted}`; group mute under `/groups/{id}/mute`. Group volume = per-member output PUTs (see Hub gaps) |
 | Stop | `DELETE /api/v2/routes/{routeId}` |
@@ -202,7 +205,7 @@ Record the build (CI build number and commit), the device and each row's evidenc
 | Start playback (configured source) | `POST /api/v2/routes` `{inputId, targetId, targetType}` |
 | Move to room | `POST /api/v2/routes/{routeId}/transfer` `{targetId, targetType}`, only when `transferable` and the route is Playing (never while Paused: the hub's behaviour is unchecked). Since API 0.1.22 the response is the same route with the same `routeId`; before 0.1.22 it was a new route. Follow the returned id either way |
 | Radio (MOB-009) | `GET /api/radio/stations` (search, 50 per page, never past offset 10,000), `/countries`, `/languages`, `/tags`: the four read-only radio requests, on a 6 s client because the hub bounds them at 5 s. A station is started by `POST /api/v2/play` with the station's `radiobrowser://<uuid>` address. Never `GET /api/radio/stations/{uuid}` |
-| Settings | `PUT /api/v2/{outputs,groups,inputs}/{id}/enabled` `{enabled}`, `DELETE /api/v2/inputs/{id}`, `GET /api/v2/extensions` (while the Extensions tab is open, on the session's refreshes, and when Start Playback opens, to know whether the hub offers radio), `GET /api/v2/outputs?includeDisabled=true` (the "Test connection" check of a drafted hub address) |
+| Settings | `PUT /api/v2/{outputs,groups,inputs}/{id}/enabled` `{enabled}`, `DELETE /api/v2/inputs/{id}`, `GET /api/v2/extensions` (every 2.5 s while the Extensions tab is open, because the stream does not carry extension states, and when Start Playback opens, to know whether the hub offers radio), `GET /api/v2/outputs?includeDisabled=true` (the "Test connection" check of a drafted hub address) |
 
 `targetType` is `SINGLE_OUTPUT` or `OUTPUT_GROUP`.
 
@@ -211,7 +214,8 @@ Record the build (CI build number and commit), the device and each row's evidenc
 - Start Playback never sends a start for a source that already plays on the chosen target (the
   addressed room or group): Play is disabled with "<source> is already playing in <target>".
 - Since 0.1.21 an output may carry **several routes** (mixed sources, announcements). Rooms and Now
-  Playing still show one per room, see
+  Playing still show one per room, the one that started first (`inStartOrder` in
+  `domain/HubChange.kt`, so a re-read and the stream agree), see
   [docs/backlog/rooms-with-several-playbacks.md](docs/backlog/rooms-with-several-playbacks.md); only
   Start Playback reads them all. A route's `targetId` names only what was addressed, so to find
   "what plays on output X" read the route's `outputs` first (since API 0.1.22); without it, check
