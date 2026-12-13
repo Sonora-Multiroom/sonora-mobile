@@ -21,8 +21,9 @@ One thing to apply to a snapshot. Built from a stream message by the data layer.
 replacing keeps the item's place in the list; screens sort those by name themselves.
 
 **Playbacks have one order**: earliest `startedAt` first, those without one last, ties by id. The full
-read and `applyChange` both produce it. Rooms and Now Playing take a room's first playback, so the
-card keeps the one that started first when another joins the room (decided 2026-12-13). The hub's own
+read and `applyChange` both produce it. Where one playback stands for a room (the move sheet's
+notes) it is the first, so another joining does not take its place (decided 2026-12-13). Rooms shows a
+card for every playback. The hub's own
 order cannot be used: `GET /api/v2/routes` has no stable order. The hub sets `startedAt` once; pausing
 and moving keep it.
 

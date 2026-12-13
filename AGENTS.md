@@ -213,8 +213,9 @@ Record the build (CI build number and commit), the device and each row's evidenc
 
 - Start Playback never sends a start for a source that already plays on the chosen target (the
   addressed room or group): Play is disabled with "<source> is already playing in <target>".
-- Since 0.1.21 an output may carry **several routes** (mixed sources, announcements). Rooms and Now
-  Playing still show one per room, the one that started first (`inStartOrder` in
+- Since 0.1.21 an output may carry **several routes** (mixed sources, announcements). Rooms
+  shows a card for each, so such a room appears twice. Where one playback has to stand for a room
+  (the move sheet's notes) it is the one that started first (`inStartOrder` in
   `domain/HubChange.kt`, so a re-read and the stream agree), see
   [docs/backlog/rooms-with-several-playbacks.md](docs/backlog/rooms-with-several-playbacks.md); only
   Start Playback reads them all. A route's `targetId` names only what was addressed, so to find

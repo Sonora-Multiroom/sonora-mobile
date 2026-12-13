@@ -19,7 +19,7 @@ to follow).
 - A hub that goes silent without closing the connection is reported after up to 10 seconds.
 - On a hub with live updates, a playback started from somewhere else appears once it plays, without
   a "Starting…" card first.
-- A room with several playbacks shows the one that started first.
+- "Move to room…" names, for a room with several playbacks, the one that started first.
 
 ## [0.9.0-alpha] - Unreleased
 

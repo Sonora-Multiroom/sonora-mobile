@@ -42,6 +42,6 @@ reach port 8081; ask the user before changing it.
 | 11 | Start a station not in "Recent", keep the house quiet for 40 s | It is in "Recent" |
 | 12 | User: Wi-Fi off 30 s, then on (wireless adb drops) | Banner, then live data without any action |
 | 13 | User, if willing: restart the hub | Banner, then the restarted hub's state with no leftover playbacks |
-| 14 | In the test room start a source, then from the PC mix a second playback into it; mute the room in the app and unmute it | The card shows the first playback before and after each action |
+| 14 | In the test room start a source, then from the PC mix a second playback into it; mute the room on Now Playing and unmute it | A card for each playback, in the same order before and after each action |
 
 Record build, device and evidence per row in `verification.md`.

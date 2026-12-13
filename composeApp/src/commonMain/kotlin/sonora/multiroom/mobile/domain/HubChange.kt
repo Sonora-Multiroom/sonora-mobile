@@ -41,8 +41,8 @@ fun applyChange(snapshot: HubSnapshot, change: HubChange): HubSnapshot {
 
 /**
  * The one order of playbacks: the one that started first comes first, those without a start last,
- * ties by id. A room's card shows the first. The hub's own order says nothing, so a full read and
- * [applyChange] both use this.
+ * ties by id. Where one playback stands for a room, it is the first. The hub's own order says
+ * nothing, so a full read and [applyChange] both use this.
  */
 fun List<Route>.inStartOrder(): List<Route> =
     sortedWith(compareBy<Route, Instant?>(nullsLast()) { it.startedAt }.thenBy { it.id })

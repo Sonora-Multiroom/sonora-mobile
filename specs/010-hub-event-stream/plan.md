@@ -20,7 +20,7 @@ Technically:
   [R4](research.md#r4-the-refresh-counter-and-messages)).
 - **What relied on the poll**: recent stations, the Extensions tab and the radio offer
   ([R9](research.md#r9-what-relied-on-the-25-s-poll)).
-- **One order for playbacks**: started first, so a room's card does not switch
+- **One order for playbacks**: started first, so the playback that stands for a room does not switch
   ([R12](research.md#r12-the-order-of-playbacks)).
 - **Identity**: a random client identifier outside backups
   ([R8](research.md#r8-the-client-identifier)).

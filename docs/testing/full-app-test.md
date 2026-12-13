@@ -247,7 +247,7 @@ address back to `$HUB` and stop the proxy. Keep volumes at 1–3.
 |---|---|---|---|
 | LU1 | Rooms open, a test room and group | Start, pause, resume and stop a route; change a room's volume and a group member's; mute a room; master mute on and off | Each shows on the open screen within ~1 s (time with a `screencap` loop) |
 | LU2 | Settings open, then Start Playback open | Turn a room, a group and a source off and on; add, rename and remove a runtime source | The screen follows each within ~1 s |
-| LU3 | `STREAM` on `SOLO` | `POST /routes` a second source into `SOLO` with `joinMode: "MIX"`; then mute the room in the app and unmute it | The card shows the first playback (the one that started first) before and after each action |
+| LU3 | `STREAM` on `SOLO` | `POST /routes` a second source into `SOLO` with `joinMode: "MIX"`; open either card, mute and unmute the room there, go back; then Stop one card, then the other | One card per playback, both for `SOLO`, in the same order before and after each action; `muted` follows on the hub; each Stop ends only its own playback |
 | LU4 | Proxy `pass` | Leave Rooms open and the house quiet for 10 minutes; then move between Rooms, Now Playing, Start Playback and Settings | One open `/api/v2/events` and no other request while quiet (a station started less than 30 s before causes one read). Moving between screens opens no new stream |
 | LU5 | Proxy `pass` | Home; wait 1 minute; change something by `curl`; return | The stream closes within 5 s of leaving and nothing is requested while away; the current state within 2 s of returning |
 | LU6 | Proxy `pass` | `freeze`; after 15 s `pass` | Banner and disabled controls within 10 s; live data within 6 s of `pass`, with no action on the phone |

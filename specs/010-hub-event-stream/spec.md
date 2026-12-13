@@ -226,6 +226,8 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
 - **Screens do not change.** No new screen, control or message, so no design update is needed.
 - **Telling the person that a playback failed** is out of scope. It is a separate backlog item,
   [playback-failed-notice](../../docs/backlog/playback-failed-notice.md).
+- **Correction, 2026-12-14 (on-device run)**: Rooms has always shown a card for each playback, not one
+  per room, so FR-019 governs only where one playback stands for a room, such as the move sheet's notes.
 - **Which playback a room shows** (decided 2026-12-13): still one per room, the one that started
   first, so an announcement or a second source does not take the card. The hub's main-playback notion
   is not reported and not used (see
