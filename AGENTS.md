@@ -168,6 +168,11 @@ Record the build (CI build number and commit), the device and each row's evidenc
   `GET /api/v2/extensions` lists the extension `radio` as `ACTIVE`, and work fully without it. The
   contract's other extension paths (`/api/tts/*`) stay out of bounds; another namespace needs a
   constitution amendment.
+- **Follow the hub's event stream, don't poll** (constitution 1.7.0, Principle V; HUB-046, API
+  0.1.38; MOB-010, [specs/010-hub-event-stream](specs/010-hub-event-stream/)). In the foreground
+  keep `GET /api/v2/events` open: it has no request timeout, and 10 s of silence means a lost hub.
+  Nothing is replayed, so read the whole state after every connect. Poll every ~2.5 s only while the
+  hub cannot offer the stream; in the background keep no connection and make no requests.
 - What each API version changed, and what the app did about it, is in
   [docs/hub-api-history.md](docs/hub-api-history.md). Add an entry there when the contract is
   refreshed; keep only present-tense rules in this file.
@@ -230,7 +235,8 @@ Record the build (CI build number and commit), the device and each row's evidenc
 
 ### Hub gaps (known, not fixable here)
 
-- No push channel: poll every ~2.5 s while the app is in the foreground, stop in background.
+- The event stream does not carry extension states or which of a room's playbacks is its main one,
+  and replays nothing: read extension states with `GET /api/v2/extensions` (see "API").
 - No input kind field (see above).
 - No mDNS announcement of the REST API: the hub address is a manual setting.
 - A failed station start gives no reason (only that it did not start), and whether a station's stream is HLS is not known to the app; the notice says only "Couldn't start <station>".
