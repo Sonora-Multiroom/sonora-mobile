@@ -6,6 +6,7 @@
 |---|---|---|
 | 2026-12-14 | `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest :composeApp:allTests :composeApp:check` | exit 0, 1013 host tests, 0 failures (before the fix below) |
 | 2026-12-14 | `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest` at `25cb432` | exit 0, 1015 host tests, 0 failures |
+| 2026-12-14 | `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest :composeApp:allTests :composeApp:check` at `daefc91` | exit 0, 1015 host tests, 0 failures |
 
 `scripts/hub-proxy.py` was checked against a stand-in hub on the PC: forwarding, the stream passed line
 by line, `drop`, `404`, `503`, `freeze` and `pass`.
@@ -64,3 +65,9 @@ under test is left installed.
   with Retry, and the same search answered a moment later.
 - Tooling: a tap meant for a mute button landed on a volume bar and set Office to 7 for a few seconds.
   Rooms cards have no mute button.
+
+## Reviews
+
+| Mode | Date | Commit | Verdict | Notes |
+|---|---|---|---|---|
+| code | 2026-12-14 | 8982eea | PASS | Missing full run after the last code change and two wordings fixed in `daefc91`. Left as they are: a `hub.info` later than 3 s means polling until the next visit (allowed by the spec); the radio offer's extra read has no test that tells it apart from the read on connect |
