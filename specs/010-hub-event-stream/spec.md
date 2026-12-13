@@ -39,7 +39,7 @@ shows within a second. Then leave the house quiet and check on the hub that the 
 **Acceptance Scenarios**:
 
 1. **Given** Rooms is open, **When** another client starts a playback in an idle room, **Then** the
-   room's card appears within 1 second.
+   room's card appears within 1 second of its audio starting.
 2. **Given** Now Playing shows a playback, **When** another client pauses it, **Then** the screen shows
    it paused within 1 second.
 3. **Given** Now Playing shows a playback, **When** that playback ends elsewhere, **Then** the app
@@ -120,6 +120,9 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
 - **A report the app cannot read or cannot apply**: the app reads the whole state again rather than show
   a picture that may be wrong.
 - **The whole-state reading fails right after connecting**: treated as not connected; the app retries.
+- **A playback someone else is still starting**: the hub reports it only once it plays (a hub gap), so
+  no "Starting…" card shows for it, and a room whose playback it replaces may read idle meanwhile. A
+  hub without live updates shows "Starting…" as today.
 - **A command that changes nothing** (stop an already stopped playback, set the current volume): the hub
   reports nothing, so the control still settles from the hub's answer and the following read.
 - **A volume changing continuously elsewhere**: the pill moves with it, up to about 5 times a second.

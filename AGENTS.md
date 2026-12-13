@@ -235,6 +235,8 @@ Record the build (CI build number and commit), the device and each row's evidenc
 
 ### Hub gaps (known, not fixable here)
 
+- The event stream reports a route only once it plays, so another client's start shows no
+  "Starting…" card while the app follows the stream (MOB-010).
 - The event stream does not carry extension states or which of a room's playbacks is its main one,
   and replays nothing: read extension states with `GET /api/v2/extensions` (see "API").
 - No input kind field (see above).
