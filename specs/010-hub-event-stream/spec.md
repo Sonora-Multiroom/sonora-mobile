@@ -222,7 +222,8 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
   periodic refresh. The app relies on the hub's keep-alive and sends no extra check. A hub that closes
   the connection or refuses it shows at once.
 - **Screens do not change.** No new screen, control or message, so no design update is needed.
-- **Telling the person that a playback failed** is out of scope. It would be a separate backlog item.
+- **Telling the person that a playback failed** is out of scope. It is a separate backlog item,
+  [playback-failed-notice](../../docs/backlog/playback-failed-notice.md).
 - **Which playback a room shows** (decided 2026-12-13): still one per room, the one that started
   first, so an announcement or a second source does not take the card. The hub's main-playback notion
   is not reported and not used (see
