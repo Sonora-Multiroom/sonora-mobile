@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui.session
 
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -41,8 +42,9 @@ class SettingsActionsTest {
         fun calls(name: String) = repo.calls.filter { it.name == name }
     }
 
-    private fun TestScope.setup(attach: Boolean = true): Setup {
+    private fun TestScope.setup(attach: Boolean = true, follow: Boolean = false): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val store = InMemoryHubAddressStore(address)
         val session = HubSession(store, factory, backgroundScope, now = { currentTime })
         val app = AppMessages()
@@ -263,5 +265,35 @@ class SettingsActionsTest {
             assertTrue(s.actions.removing.value.isEmpty())
             assertTrue(s.actions.removed.value.isEmpty())
         }
+    }
+
+    // ---- Following the stream: nothing waits for a poll that no longer comes (MOB-010) ------------
+
+    private fun TestScope.following(): Setup {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        s.repo.send(StreamSignal.Opened); runCurrent()
+        return s
+    }
+
+    @Test
+    fun followingASwitchSettlesWithTheReadItAsksFor() = runTest {
+        val s = following()
+        val reads = s.repo.snapshotCalls
+        s.actions.setEnabled(room, "Kitchen", false); runCurrent()
+        assertNull(s.pending[room])
+        assertEquals(reads + 1, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun followingARemovalSettlesWithTheReadItAsksFor() = runTest {
+        val s = following()
+        val reads = s.repo.snapshotCalls
+        s.actions.remove("x", "X"); runCurrent()
+        assertEquals(emptySet(), s.actions.removing.value)
+        assertEquals(emptySet(), s.actions.removed.value)
+        assertEquals(reads + 1, s.repo.snapshotCalls)
+        s.session.release()
     }
 }

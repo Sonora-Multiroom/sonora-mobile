@@ -1,5 +1,7 @@
 package sonora.multiroom.mobile.ui.nowplaying
 
+import sonora.multiroom.mobile.domain.HubChange
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -96,8 +98,10 @@ class NowPlayingViewModelTest {
         snapshot: HubSnapshot = snapshot(),
         handle: SavedStateHandle = SavedStateHandle(),
         visible: Boolean = true,
+        follow: Boolean = false,
     ): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, now = { currentTime })
         val messages = AppMessages()
         val posted = mutableListOf<String>()
@@ -107,6 +111,10 @@ class NowPlayingViewModelTest {
         val vm = NowPlayingViewModel(routeId, handle, session, messages)
         if (visible) vm.onVisible()
         runCurrent()
+        if (follow) {
+            factory.last.send(StreamSignal.Opened)
+            runCurrent()
+        }
         return Setup(vm, session, factory, messages, posted, handle)
     }
 
@@ -788,5 +796,76 @@ class NowPlayingViewModelTest {
         assertEquals(Exit.Ended("Bedroom"), s.ui.exit)
         assertEquals(listOf("Playback on Bedroom ended"), s.posted)
         s.vm.onHidden()
+    }
+
+    // ---- Following the stream: nothing waits for a poll that no longer comes (MOB-010) ------------
+
+    private fun Setup.answers(snapshot: HubSnapshot) {
+        repo.snapshotResult = { HubResult.Ok(snapshot) }
+    }
+
+    @Test
+    fun followingStopLeavesAndAsksForARead() = runViewModelTest {
+        val s = live(follow = true)
+        s.answers(snapshot(r1 = false))
+        val reads = s.repo.snapshotCalls
+        s.vm.onStop(); runCurrent()
+        assertEquals(Exit.Stopped, s.ui.exit)
+        assertTrue(s.ui.inFlight.isEmpty())
+        assertEquals(reads + 1, s.repo.snapshotCalls)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingMoveSettlesWithTheReadItAsksFor() = runViewModelTest {
+        val s = live(follow = true)
+        s.repo.transferResult = { HubResult.Ok(route("r1", "radio", Target.Room("bedroom"))) }
+        s.answers(snapshot(r1Target = Target.Room("bedroom")))
+        s.vm.onOpenMove()
+        s.vm.onSelect(Target.Room("bedroom"))
+        s.vm.onConfirmMove(); runCurrent()
+        assertTrue(s.ui.inFlight.isEmpty())
+        assertNull(s.ui.sheet)
+        assertEquals("Bedroom", s.content().target.name)
+        assertNull(s.ui.exit)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingPauseSettlesWithTheReadItAsksFor() = runViewModelTest {
+        val s = live(routeId = "r2", follow = true)
+        s.answers(snapshot(r2Paused = true))
+        s.vm.onPauseResume(); runCurrent()
+        assertTrue(s.ui.inFlight.isEmpty())
+        assertTrue(s.content().paused)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingARemovedPlaybackReturnsToRoomsWithTheUsualNotice() = runViewModelTest {
+        val s = live(follow = true)
+        s.repo.send(StreamSignal.Change(HubChange.RouteRemoved("r1"))); runCurrent()
+        assertEquals(Exit.Ended("Downstairs"), s.ui.exit)
+        assertEquals(listOf("Playback on Downstairs ended"), s.posted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingOpeningOnAPlaybackThatJustWentAsksForAReadWhichDecides() = runViewModelTest {
+        val factory = FakeFactory { currentTime }
+        factory.onCreate = { it.followStream() }
+        val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, now = { currentTime })
+        runCurrent()
+        factory.last.snapshotResult = { HubResult.Ok(snapshot(r1 = false)) }
+        // Rooms holds the session, so showing Now Playing does not restart it.
+        session.acquire(); runCurrent()
+        factory.last.send(StreamSignal.Opened); runCurrent()
+        val vm = NowPlayingViewModel("r1", SavedStateHandle(), session, AppMessages())
+        runCurrent()
+        vm.onVisible(); runCurrent()
+        assertEquals(Exit.Ended(null), vm.state.value.exit)
+        assertEquals(2, factory.last.snapshotCalls)
+        vm.onHidden()
+        session.release()
     }
 }

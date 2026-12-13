@@ -21,7 +21,7 @@ sources.
 
 ## R1. Read the stream as a plain streaming request, not with Ktor's SSE plugin
 
-**Decision**: `prepareGet(…).execute { }` on a client without request or socket timeout, reading
+**Decision**: `prepareGet(…).execute { }` on a client without request timeout, reading
 lines, with a small parser for `event`, `data`, comments and blank lines.
 
 **Rationale**: `MockEngine` 3.6.0 does not declare `SSECapability`, so a request made with the plugin
@@ -41,6 +41,11 @@ polling, not calling an answering hub unreachable (FR-014).
 
 **Rationale**: the reader is the only place that sees keep-alives. It runs apart from the full read,
 so a slow read cannot look like silence. The 3 s bound keeps recovery within 6 s (FR-013).
+
+**Socket timeout** (found while implementing, from Ktor 3.6.0's OkHttp engine): cancelling a
+streaming request does not interrupt the blocked socket read. The reconnect does not wait for it,
+but with a silent hub the socket and its thread would stay. A 15 s socket timeout frees them; it is
+past the 10 s silence limit, so it never ends a stream the app still listens to.
 
 ## R3. One session loop, three modes
 
@@ -108,7 +113,9 @@ leave the previous process's dead stream counting against the hub's 8.
 | Extensions tab (re-read on each refresh) | Its own 2.5 s loop while the tab is open and the hub answers |
 | Radio offer (asked when Start Playback opens) | Also asked again after the hub comes back, if it had been asked before |
 | Radio offer's one retry after an unanswered request (waits for the next read) | It asks for that read |
-| Volume settling, Now Playing, settings removals, start recovery | None: each already calls `requestRefresh()` (to be confirmed per action path by tests) |
+| Volume settling, settings switches and removals, start recovery | None: each already calls `requestRefresh()` (confirmed per action path by tests) |
+| Now Playing opened on a playback that has just gone, while the session was already connected | It asks for a read on first showing too |
+| Start Playback after a failed start (reports are left aside while it runs) | It applies the session's current state again |
 
 ## R10. Testing on the phone without touching the hub's settings
 

@@ -115,7 +115,9 @@ class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository
     private val streaming = client.config {
         install(HttpTimeout) {
             requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-            socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+            // Silence is judged here, at 10 s. This only frees the socket of a silent hub: closing
+            // the stream does not interrupt OkHttp's blocked read.
+            socketTimeoutMillis = STREAM_SOCKET_TIMEOUT_MILLIS
             connectTimeoutMillis = HUB_TIMEOUT_MILLIS
         }
     }

@@ -29,6 +29,9 @@ internal const val HUB_TIMEOUT_MILLIS = 3000L
 /** An event stream with nothing for this long, two of the hub's 5 s keep-alives, is lost. */
 internal const val STREAM_SILENCE_MILLIS = 10_000L
 
+/** Past [STREAM_SILENCE_MILLIS], so it never ends a stream the app still listens to. */
+internal const val STREAM_SOCKET_TIMEOUT_MILLIS = 15_000L
+
 /** How long to wait before asking for the stream again when a refusal names no delay. */
 internal const val STREAM_RETRY_MILLIS = 30_000L
 

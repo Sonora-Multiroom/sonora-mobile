@@ -2,12 +2,15 @@ package sonora.multiroom.mobile.ui.session
 
 import sonora.multiroom.mobile.data.RadioStore
 import sonora.multiroom.mobile.domain.PendingStation
+import sonora.multiroom.mobile.domain.RECENT_AFTER_MILLIS
 import sonora.multiroom.mobile.domain.RecentVerdict
 import sonora.multiroom.mobile.domain.Route
 import sonora.multiroom.mobile.domain.Station
 import sonora.multiroom.mobile.domain.judgeRecent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,10 +19,10 @@ import kotlin.time.Clock
 
 /**
  * Decides which started stations become "recent" (MOB-009): one that was started from this phone
- * and has played for 30 seconds, by what the hub reports. It judges every successful refresh of the
- * shared session and never polls, so while the app is in the background nothing is judged and the
- * first refresh on return does it. Pending entries are kept on the phone, so one survives the
- * process being ended.
+ * and has played for 30 seconds, by what the hub reports. It judges every state of the shared
+ * session and never polls; since a quiet hub reports nothing, it asks for one refresh when the next
+ * station becomes due. While the app is in the background nothing is judged and the first refresh
+ * on return does it. Pending entries are kept on the phone, so one survives the process being ended.
  */
 class RecentStationTracker(
     private val scope: CoroutineScope,
@@ -32,6 +35,9 @@ class RecentStationTracker(
 
     private var entries: List<Entry> = emptyList()
     private val loaded = CompletableDeferred<Unit>()
+
+    /** Waits for the earliest pending station to become due. */
+    private var dueTimer: Job? = null
     private val _pending = MutableStateFlow<List<PendingStation>>(emptyList())
 
     /** What is being watched. */
@@ -89,7 +95,22 @@ class RecentStationTracker(
             }
         }
         entries = kept
+        askWhenDue()
         if (changed) save()
+    }
+
+    /** One refresh for the next due time still ahead; a passed one is judged by what comes anyway. */
+    private fun askWhenDue() {
+        dueTimer?.cancel()
+        val time = now()
+        val next = entries.mapNotNull { it.pending.playingSince }
+            .map { it + RECENT_AFTER_MILLIS }
+            .filter { it > time }
+            .minOrNull() ?: return
+        dueTimer = scope.launch {
+            delay(next - time)
+            session.requestRefresh()
+        }
     }
 
     private suspend fun save() {

@@ -2,6 +2,8 @@ package sonora.multiroom.mobile.data
 
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubChange
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -27,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class KtorHubRepositoryEventsTest {
@@ -187,6 +190,15 @@ class KtorHubRepositoryEventsTest {
             body.send(":keep-alive\n\n"); runCurrent()
         }
         assertEquals<List<StreamSignal>>(listOf(StreamSignal.Opened), l.values)
+    }
+
+    @Test
+    fun theStreamHasNoRequestLimitAndASocketLimitOnlyPastTheSilenceLimit() = runTest {
+        // The socket limit never ends a healthy stream; it closes the socket of a silent one.
+        val timeouts = assertNotNull(stream(ByteChannel()).requests.single().getCapabilityOrNull(HttpTimeoutCapability))
+        assertEquals(HttpTimeoutConfig.INFINITE_TIMEOUT_MS, timeouts.requestTimeoutMillis)
+        assertEquals(15_000, timeouts.socketTimeoutMillis)
+        assertEquals(3_000, timeouts.connectTimeoutMillis)
     }
 
     private fun TestScope.refusal(status: HttpStatusCode, retryAfter: String? = null) = listen {

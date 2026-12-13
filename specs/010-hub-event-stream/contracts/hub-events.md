@@ -8,7 +8,8 @@ A cold flow; one collection is one stream. Cancelling it closes the connection. 
 `CancellationException`, and always ends with exactly one `Ended`.
 
 **Request**: `?clientId=…`, `Accept: text/event-stream`, `Accept-Encoding: identity`. Connect timeout
-3 s; no request or socket timeout.
+3 s; no request timeout. A socket timeout of 15 s, past the silence limit, only frees the socket of a
+silent hub: with OkHttp, cancelling the request does not interrupt a read that is blocked.
 
 | Answer | Signals |
 |---|---|

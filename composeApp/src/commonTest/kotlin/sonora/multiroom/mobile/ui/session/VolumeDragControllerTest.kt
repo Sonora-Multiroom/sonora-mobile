@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui.session
 
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -41,8 +42,9 @@ class VolumeDragControllerTest {
         fun lastPerRoom() = volumeCalls().groupBy { it.args[0] }.mapValues { (_, v) -> v.last().args[1] }
     }
 
-    private fun TestScope.setup(snapshot: HubSnapshot = snapshot()): Setup {
+    private fun TestScope.setup(snapshot: HubSnapshot = snapshot(), follow: Boolean = false): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, now = { currentTime })
         runCurrent()
         factory.last.snapshotResult = { HubResult.Ok(snapshot) }
@@ -237,5 +239,22 @@ class VolumeDragControllerTest {
         runCurrent()
         s.controller.clear()
         assertEquals(emptyMap(), s.controller.pending.value)
+    }
+
+    // ---- Following the stream (MOB-010) --------------------------------------------------------
+
+    @Test
+    fun followingAReleasedDragSettlesWithTheReadItAsksFor() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        s.repo.send(StreamSignal.Opened); runCurrent()
+        s.controller.start("main", "Office", mapOf("office" to 40))
+        s.controller.drag("main", 80)
+        s.controller.end("main", 80); runCurrent()
+        val state = s.session.state.value as SessionState.Connected
+        // What the view models do with each state.
+        s.controller.onRefresh(state.refreshSeq, setOf("office"))
+        assertEquals(emptyMap(), s.controller.pending.value)
+        s.session.release()
     }
 }
