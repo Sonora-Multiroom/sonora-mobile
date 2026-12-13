@@ -40,7 +40,7 @@ pattern) matches [contracts/hub-events.md](contracts/hub-events.md).
 | 10 | passed | Extensions read every 2.6 s while the tab was open, not after leaving it |
 | 11 | passed | MANGORADIO started from the app; one full read 31 s later, and it was listed under Recent. Removed from Recent afterwards |
 | 12 | passed | Run by the user: "Can't reach the hub" appeared at once when Wi-Fi went off; live data came back by itself within a few seconds of turning it on |
-| 13 | not run | Optional: restarting the hub |
+| 13 | passed | Run by the user with KissFM playing in Office: the banner appeared 1–2 s after the restart began and went after a little over 60 s, leaving Rooms with nothing playing. Hub side: a new `startedAt`, no routes; outputs, groups, inputs and master mute as before |
 | 14 | passed, expectation corrected | A card for each playback, in the same order before and after mute and unmute on Now Playing (`muted` followed on the hub); each Stop ended its own playback. See "Issues found" 2 |
 
 **Restored afterwards**: outputs, groups and inputs equal to the snapshot taken before; no routes;
