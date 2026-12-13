@@ -38,7 +38,7 @@ pattern) matches [contracts/hub-events.md](contracts/hub-events.md).
 | 9 | passed | `503`: polled, asked for the stream every 32 s, took it at the first ask after `pass` and stopped polling |
 | 10 | passed | Extensions read every 2.6 s while the tab was open, not after leaving it |
 | 11 | passed | MANGORADIO started from the app; one full read 31 s later, and it was listed under Recent. Removed from Recent afterwards |
-| 12 | not run | Needs the user (Wi-Fi off and on) |
+| 12 | passed | Run by the user: "Can't reach the hub" appeared at once when Wi-Fi went off; live data came back by itself within a few seconds of turning it on |
 | 13 | not run | Optional: restarting the hub |
 | 14 | passed, expectation corrected | A card for each playback, in the same order before and after mute and unmute on Now Playing (`muted` followed on the hub); each Stop ended its own playback. See "Issues found" 2 |
 
