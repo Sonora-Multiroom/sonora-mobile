@@ -37,7 +37,8 @@ cancels everything, the stream included.
 Every return to **Connecting**, whatever ended the last stream (`Closed`, `Silent`, `Failed`, a failed
 read), first waits: 0, then 1 s, then 2.5 s and no longer. The sequence restarts after a stream stayed
 open 10 s, and `requestRefresh()` cuts a wait short. So a hub that closes every stream at once is asked
-at most every 2.5 s.
+at most every 2.5 s. `acquire()` after the last release, and a new address, start the sequence again, so
+they connect at once.
 
 Rules kept from today: at most one full read at a time; a result for an old address is dropped;
 `awaitFreshSnapshot` accepts only a read that started after the call.
