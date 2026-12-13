@@ -12,8 +12,8 @@ A cold flow; one collection is one stream. Cancelling it closes the connection. 
 
 | Answer | Signals |
 |---|---|
-| 200 `text/event-stream` | `Opened` on `hub.info`, then `Change`…, then `Ended(Closed)` when the body ends |
-| no response or no `hub.info` within 3 s; IO error | `Ended(Failed)` |
+| 200 `text/event-stream` | `Opened` on `hub.info`, then `Change`…, then `Ended(Closed)` when the body ends or an IO error breaks it |
+| no response or no `hub.info` within 3 s; an IO error before `Opened` | `Ended(Failed)` |
 | no line, comments included, for 10 s after `Opened` | `Ended(Silent)` |
 | 503, or another 5xx | `Ended(Refused(Retry-After × 1000, else 30 000))` |
 | any other status, or 200 with another content type | `Ended(NotOffered)` |

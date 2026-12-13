@@ -60,7 +60,7 @@ current state within 2 s of returning to the app
 | VI. Design and accessibility | PASS | No UI change |
 | VII. Dependencies | PASS | None added |
 | Workflow: full app test | TASK | `docs/testing/full-app-test.md` updated as the last task |
-| Workflow: version | TASK | First implementation commit sets `0.10.0-alpha`, `versionCode` 10 |
+| Workflow: version | TASK | The first implementation commit sets `0.10.0-alpha`, `versionCode` 10 |
 
 **Note on the contract jump (0.1.34 → 0.1.38)**: besides the stream, `POST /api/v2/play` no longer
 lists 502 or 503 (refusals are 422 with a `reason` since 0.1.36), so the app's "link unreachable" and
@@ -112,11 +112,10 @@ plus one view model.
 
 ## Implementation notes for tasks
 
-- **First**, on the branch: `api/openapi.json` 0.1.38 and the `docs/hub-api-history.md` entries for
+- After the version bump (the first commit, AGENTS.md), on the branch: `api/openapi.json` 0.1.38 and the `docs/hub-api-history.md` entries for
   0.1.35–0.1.38, with the version in AGENTS.md "API". Cloud sessions cannot refresh the contract.
   It only builds together with the generator ignore file of
   [R11](research.md#r11-the-0138-contract-does-not-compile-as-generated): commit both in one commit.
-- Then the version bump.
 - Audit every action path for `requestRefresh()`: nothing else will correct the screen if a report
   does not come (a command that changed nothing sends none).
 - `HubSessionTest`'s `CountingFactory` implements the repository by hand and needs `events()`.
