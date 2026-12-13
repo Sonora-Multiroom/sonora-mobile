@@ -10,7 +10,7 @@
       "name": "AGPL-3.0",
       "url": "https://www.gnu.org/licenses/agpl-3.0.html"
     },
-    "version": "0.1.34"
+    "version": "0.1.38"
   },
   "servers": [
     {
@@ -22,6 +22,10 @@
     {
       "name": "Chimes",
       "description": "Short sounds that can play before a route's audio"
+    },
+    {
+      "name": "Events",
+      "description": "The hub's state changes as they happen, as server-sent events"
     },
     {
       "name": "TTS Voices",
@@ -455,6 +459,82 @@
         }
       }
     },
+    "/api/v2/inputs/{inputId}/persistent": {
+      "put": {
+        "tags": [
+          "Inputs"
+        ],
+        "summary": "Keep an input",
+        "description": "Promotes a runtime input to a kept (STORED) one: it no longer auto-removes and survives a restart. Its id, name, enabled state and every setting stay as they are, and a route playing it is not touched. Already kept: 200 with no change. A configured input is already kept in `multiroom.yml` (400).",
+        "operationId": "persistInput",
+        "parameters": [
+          {
+            "name": "inputId",
+            "in": "path",
+            "description": "Unique input identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "spotify-1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Input kept, or it already was",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A configured input cannot be promoted, or no handler or resolver plays the input's link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Input not found (it may have been removed when its route ended)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The store is full (`reason` is `INPUT_STORE_FULL`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The store is read-only, timed out or failed. The input is unchanged; `detail` names the cause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/inputs/{inputId}/enabled": {
       "put": {
         "tags": [
@@ -517,6 +597,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "A kept (STORED) input could not be saved: the store is read-only, timed out or failed. The input is unchanged; `detail` names the cause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -565,7 +655,7 @@
             }
           },
           "400": {
-            "description": "Name too long or contains a control character, or unreadable body",
+            "description": "Name too long or contains a control character, a blank name for a kept (STORED) input, or unreadable body",
             "content": {
               "application/json": {
                 "schema": {
@@ -576,6 +666,16 @@
           },
           "404": {
             "description": "Input not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A kept (STORED) input could not be saved: the store is read-only, timed out or failed. The name is unchanged; `detail` names the cause",
             "content": {
               "application/json": {
                 "schema": {
@@ -910,7 +1010,7 @@
             }
           },
           "409": {
-            "description": "Route not admitted: the input, output or group is disabled, every member of the group is disabled, the output is at its route limit, or the input already plays there. The body carries a reason (INPUT_DISABLED, OUTPUT_DISABLED, GROUP_DISABLED, ALL_MEMBERS_DISABLED, ROUTE_LIMIT_REACHED, INPUT_ALREADY_ON_OUTPUT); outputId is present only for output-level reasons. Fix the state and retry",
+            "description": "Route not admitted or not applied. The body carries a reason: INPUT_DISABLED, OUTPUT_DISABLED, GROUP_DISABLED, ALL_MEMBERS_DISABLED (the input, the output, the group or every member of it is disabled); ROUTE_LIMIT_REACHED (the output holds the most routes it may); INPUT_ALREADY_ON_OUTPUT (the input already plays there); ROUTE_CHANGING_OUTPUTS (a transfer while the route is still adding an output; clears by itself within moments); INPUT_UNPLAYABLE (a stored input whose extension is not loaded); OUTPUT_UNREACHABLE (the output addresses a channel its sound card cannot open: do not retry, only a configuration change and a restart clear it; nothing was stopped); ROUTE_ENDED (the route ended while the request was handled: look at the routes again); ROUTE_NOT_LIVE (the route is still starting: retry once it is live); STOPPED_BY_COMMAND (a command stopped the route while it started: do not retry, a retry could undo a newer command). outputId is present only for the reasons that name an output: it is absent for INPUT_DISABLED, INPUT_UNPLAYABLE, GROUP_DISABLED, ROUTE_CHANGING_OUTPUTS, and for an OUTPUT_DISABLED that answers a target disabled while it opened. The request was valid and the current state refused it: a client never retries a 409 by itself, except ROUTE_CHANGING_OUTPUTS, and shows any other reason, an unknown one too, to the person",
             "content": {
               "application/json": {
                 "schema": {
@@ -920,7 +1020,7 @@
             }
           },
           "422": {
-            "description": "Route creation failed",
+            "description": "Route creation failed. When the input's link could not be resolved, the body carries a reason naming why (see the reason field)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1006,7 +1106,7 @@
             }
           },
           "404": {
-            "description": "Route or target not found",
+            "description": "Route or target not found, or the route ended before the transfer began",
             "content": {
               "application/json": {
                 "schema": {
@@ -1016,7 +1116,7 @@
             }
           },
           "409": {
-            "description": "Route not admitted: the input, output or group is disabled, every member of the group is disabled, the output is at its route limit, or the input already plays there, or the route is still adding an output that was just enabled. The body carries a reason (INPUT_DISABLED, OUTPUT_DISABLED, GROUP_DISABLED, ALL_MEMBERS_DISABLED, ROUTE_LIMIT_REACHED, INPUT_ALREADY_ON_OUTPUT, ROUTE_CHANGING_OUTPUTS); outputId is present only for output-level reasons. Fix the state and retry; ROUTE_CHANGING_OUTPUTS clears by itself within moments",
+            "description": "Route not admitted or not applied. The body carries a reason: INPUT_DISABLED, OUTPUT_DISABLED, GROUP_DISABLED, ALL_MEMBERS_DISABLED (the input, the output, the group or every member of it is disabled); ROUTE_LIMIT_REACHED (the output holds the most routes it may); INPUT_ALREADY_ON_OUTPUT (the input already plays there); ROUTE_CHANGING_OUTPUTS (a transfer while the route is still adding an output; clears by itself within moments); INPUT_UNPLAYABLE (a stored input whose extension is not loaded); OUTPUT_UNREACHABLE (the output addresses a channel its sound card cannot open: do not retry, only a configuration change and a restart clear it; nothing was stopped); ROUTE_ENDED (the route ended while the request was handled: look at the routes again); ROUTE_NOT_LIVE (the route is still starting: retry once it is live); STOPPED_BY_COMMAND (a command stopped the route while it started: do not retry, a retry could undo a newer command). outputId is present only for the reasons that name an output: it is absent for INPUT_DISABLED, INPUT_UNPLAYABLE, GROUP_DISABLED, ROUTE_CHANGING_OUTPUTS, and for an OUTPUT_DISABLED that answers a target disabled while it opened. The request was valid and the current state refused it: a client never retries a 409 by itself, except ROUTE_CHANGING_OUTPUTS, and shows any other reason, an unknown one too, to the person",
             "content": {
               "application/json": {
                 "schema": {
@@ -1044,7 +1144,7 @@
           "Playback"
         ],
         "summary": "Play audio from a URI",
-        "description": "Provides instant playback: supply a URI and target, and the system automatically creates an ephemeral input and route. Supports YouTube, SoundCloud, and other URI schemes. If volume is provided, it is set before playback starts.",
+        "description": "Provides instant playback: supply a URI and target, and the system automatically creates an ephemeral input and route. Supports SoundCloud links, YouTube links when the YouTube extension is installed, and other URI schemes. If volume is provided, it is set before playback starts.",
         "operationId": "playback",
         "requestBody": {
           "content": {
@@ -1088,7 +1188,7 @@
             }
           },
           "409": {
-            "description": "Route not admitted: the input, output or group is disabled, every member of the group is disabled, the output is at its route limit, or the input already plays there. The body carries a reason (INPUT_DISABLED, OUTPUT_DISABLED, GROUP_DISABLED, ALL_MEMBERS_DISABLED, ROUTE_LIMIT_REACHED, INPUT_ALREADY_ON_OUTPUT); outputId is present only for output-level reasons. Fix the state and retry",
+            "description": "Route not admitted or not applied. The body carries a reason: INPUT_DISABLED, OUTPUT_DISABLED, GROUP_DISABLED, ALL_MEMBERS_DISABLED (the input, the output, the group or every member of it is disabled); ROUTE_LIMIT_REACHED (the output holds the most routes it may); INPUT_ALREADY_ON_OUTPUT (the input already plays there); ROUTE_CHANGING_OUTPUTS (a transfer while the route is still adding an output; clears by itself within moments); INPUT_UNPLAYABLE (a stored input whose extension is not loaded); OUTPUT_UNREACHABLE (the output addresses a channel its sound card cannot open: do not retry, only a configuration change and a restart clear it; nothing was stopped); ROUTE_ENDED (the route ended while the request was handled: look at the routes again); ROUTE_NOT_LIVE (the route is still starting: retry once it is live); STOPPED_BY_COMMAND (a command stopped the route while it started: do not retry, a retry could undo a newer command). outputId is present only for the reasons that name an output: it is absent for INPUT_DISABLED, INPUT_UNPLAYABLE, GROUP_DISABLED, ROUTE_CHANGING_OUTPUTS, and for an OUTPUT_DISABLED that answers a target disabled while it opened. The request was valid and the current state refused it: a client never retries a 409 by itself, except ROUTE_CHANGING_OUTPUTS, and shows any other reason, an unknown one too, to the person",
             "content": {
               "application/json": {
                 "schema": {
@@ -1098,27 +1198,7 @@
             }
           },
           "422": {
-            "description": "Route creation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "URI unreachable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Upstream service unavailable",
+            "description": "Route creation failed. When the link could not be resolved, the body carries a reason (INVALID_INPUT, UNSUPPORTED_RESOURCE, PRIVATE_RESOURCE, BLOCKED_RESOURCE, UPSTREAM_AUTH_FAILED, UPSTREAM_UNAVAILABLE, UPSTREAM_PROTOCOL_ERROR) and the detail ends with a short explanation. A replacing playback requested after this one answers 409 STOPPED_BY_COMMAND, not 422",
             "content": {
               "application/json": {
                 "schema": {
@@ -1170,8 +1250,8 @@
         "tags": [
           "Inputs"
         ],
-        "summary": "Create a new ephemeral audio input",
-        "description": "Registers an ephemeral audio input that can be routed to outputs. Returns 201 with a Location header pointing to the created resource.",
+        "summary": "Create a new audio input",
+        "description": "Registers an audio input that can be routed to outputs. It is ephemeral, lost at a restart, unless `persistent` is true: then the hub keeps it (origin STORED). Returns 201 with a Location header pointing to the created resource.",
         "operationId": "createInput",
         "requestBody": {
           "content": {
@@ -1205,7 +1285,17 @@
             }
           },
           "409": {
-            "description": "Input ID already exists",
+            "description": "Input ID already exists (reason INPUT_ID_TAKEN), or the store keeps the most inputs it may (reason INPUT_STORE_FULL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A kept (STORED) input could not be saved: the store is read-only, timed out or failed. The input is unchanged; `detail` names the cause",
             "content": {
               "application/json": {
                 "schema": {
@@ -1678,6 +1768,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "A kept (STORED) input could not be saved: the store is read-only, timed out or failed. The input is unchanged; `detail` names the cause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1802,6 +1902,69 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExtensionInventory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/events": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Follow the hub's changes",
+        "description": "A `text/event-stream` that stays open and reports each change once, in the order the changes happened. Events: `hub.info`, `input.created`, `input.updated`, `input.removed`, `output.updated`, `group.updated`, `route.created`, `route.updated`, `route.removed`, `output.route.updated` and `master-mute.updated`. The `data` of an event has the shape of the matching GET.\n\n`id` counts the messages of this one stream from 1. While nothing changes the hub sends a comment every 5 s: after two intervals with nothing at all, treat the hub as lost.\n\nThere is no replay, and `Last-Event-ID` is ignored. To (re)connect: open the stream, wait for `hub.info`, fetch the state (including the routes of each playing output), then apply what the stream sends. `output.route.updated` may arrive before the `route.created` it belongs to; keep it.\n\nThe hub serves a limited number of streams. A `clientId` names your client: a new stream with the same `clientId` replaces the old one, so a client that reconnects does not use up the limit. When the limit is reached, a new stream replaces the oldest one from the same address that has no `clientId`, and is refused otherwise.",
+        "operationId": "openEventStream",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "description": "Names this client, so that its reconnect replaces its old stream: 1 to 64 of A-Z, a-z, 0-9, _ and -",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventStreamMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed clientId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Accept rules out text/event-stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too many streams, or the hub is stopping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -2697,7 +2860,7 @@
               "string",
               "null"
             ],
-            "description": "Why a route was not admitted; present only on route admission errors (409). ROUTE_LIMIT_REACHED: a target output already holds the most routes it may. INPUT_ALREADY_ON_OUTPUT: the input already plays on a target output through another route. INPUT_DISABLED: the input is disabled. OUTPUT_DISABLED: the target output is disabled. GROUP_DISABLED: the target group is disabled. ALL_MEMBERS_DISABLED: every member of the target group is disabled. ROUTE_CHANGING_OUTPUTS: the route is still adding an output, so it cannot be transferred yet; transient, retry shortly. More reasons may be added: treat an unknown one as a generic conflict.",
+            "description": "Why a request was refused with 409, or why a link could not be played with 422; present on route admission, input errors, a route that ended or was stopped, and failed link resolution. For 422: INVALID_INPUT: the link is malformed. UNSUPPORTED_RESOURCE: nothing can play that kind of link. PRIVATE_RESOURCE: the content is private. BLOCKED_RESOURCE: the content is blocked, for example by region. UPSTREAM_AUTH_FAILED: the service refused the hub's credentials. UPSTREAM_UNAVAILABLE: the service could not be reached. UPSTREAM_PROTOCOL_ERROR: the service answered something the hub did not understand. For 409: ROUTE_LIMIT_REACHED: a target output already holds the most routes it may. INPUT_ALREADY_ON_OUTPUT: the input already plays on a target output through another route. INPUT_DISABLED: the input is disabled. OUTPUT_DISABLED: the target output is disabled. GROUP_DISABLED: the target group is disabled. ALL_MEMBERS_DISABLED: every member of the target group is disabled. ROUTE_CHANGING_OUTPUTS: the route is still adding an output, so it cannot be transferred yet; transient, retry shortly. INPUT_UNPLAYABLE: the stored input's link has no handler or resolver, for example because its extension is not running; retry once it is back. INPUT_ID_TAKEN: another input, configured, kept, unplayable or unreadable in the store, already has the id. INPUT_STORE_FULL: the store already keeps the most inputs it may. OUTPUT_UNREACHABLE: the target output addresses a channel its sound card cannot open; do not retry, only a configuration change and a restart clear it; nothing was stopped. ROUTE_ENDED: the route ended while the request was being handled (a transfer of a route in its last moment, or a shared source that ended while the route joined it); look at the routes again, the request did nothing. ROUTE_NOT_LIVE: the route is still starting, so it cannot be transferred yet; retry once it is live, never automatically. STOPPED_BY_COMMAND: a command stopped the route while it was starting (a newer play, a stop, or its input or output being disabled); do not retry, a retry could undo a newer command. EVENT_STREAM_LIMIT_REACHED: (503) the hub serves as many event streams as it can; keep polling and retry after the time in Retry-After. HUB_STOPPING: (503) the hub is stopping and takes no new event stream; retry after the time in Retry-After. More reasons may be added: treat an unknown one as a generic conflict.",
             "examples": [
               "ROUTE_LIMIT_REACHED"
             ]
@@ -2707,7 +2870,7 @@
               "string",
               "null"
             ],
-            "description": "The first output that failed the admission check; present only on route admission errors, and absent for INPUT_DISABLED, GROUP_DISABLED and ROUTE_CHANGING_OUTPUTS",
+            "description": "The first output that failed the admission check; present only on route admission errors, and absent for INPUT_DISABLED, INPUT_UNPLAYABLE, GROUP_DISABLED and ROUTE_CHANGING_OUTPUTS, and for an OUTPUT_DISABLED that answers a transfer target disabled while it opened (an output or a group); for OUTPUT_UNREACHABLE it names the output that cannot open",
             "examples": [
               "kitchen"
             ]
@@ -2968,6 +3131,35 @@
             "description": "Chime for routes from this input whose request names none, as configured (an id or `none`); null when none is declared",
             "examples": [
               "ding"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "description": "Where the input lives: CONFIGURATION (multiroom.yml), STORED (kept by the hub across restarts) or RUNTIME (lost at restart)",
+            "enum": [
+              "CONFIGURATION",
+              "RUNTIME",
+              "STORED"
+            ],
+            "examples": [
+              "STORED"
+            ]
+          },
+          "playable": {
+            "type": "boolean",
+            "description": "Whether a handler or resolver supports the input's link now. A kept input whose extension is not running reads false",
+            "examples": [
+              "true"
+            ]
+          },
+          "unplayableReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the input cannot play; null when it can",
+            "examples": [
+              "no input handler or resolver supports scheme 'radiobrowser'"
             ]
           }
         }
@@ -3469,6 +3661,16 @@
               "ding"
             ],
             "pattern": ".*\\S.*"
+          },
+          "persistent": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Keep the input across hub restarts (defaults to false). A kept input has origin STORED, is never removed automatically, and cannot be combined with autoRemove (400). A link no handler or resolver supports is refused with 400",
+            "examples": [
+              "true"
+            ]
           }
         },
         "required": [
@@ -3535,6 +3737,10 @@
             "description": "How far this announcement lowers what else plays, in dB from -60.0 to 0.0. Accepted only with playbackMode duck-others (400 with mix). Omitted: tts.playback.ducking-level-db, else the hub's input default and system level",
             "maximum": 0.0,
             "minimum": -60.0
+          },
+          "chime": {
+            "type": "string",
+            "description": "Chime that starts this announcement: the id of a chime the hub has loaded (GET /api/v2/chimes), or none for no chime. An unknown id answers 400 INVALID_REQUEST. The hub skips it when every target output is already playing. Omitted: tts.playback.chime, else the target's own chime setting"
           }
         },
         "required": [
@@ -3836,6 +4042,292 @@
             "items": {
               "$ref": "#/components/schemas/Extension"
             }
+          }
+        }
+      },
+      "EventStreamMessage": {
+        "description": "One server-sent event. `event` and `id` are the SSE fields; `data` is its JSON data line.",
+        "discriminator": {
+          "propertyName": "event",
+          "mapping": {
+            "hub.info": "#/components/schemas/HubInfoMessage",
+            "input.created": "#/components/schemas/InputCreatedMessage",
+            "input.updated": "#/components/schemas/InputUpdatedMessage",
+            "input.removed": "#/components/schemas/InputRemovedMessage",
+            "output.updated": "#/components/schemas/OutputUpdatedMessage",
+            "group.updated": "#/components/schemas/GroupUpdatedMessage",
+            "route.created": "#/components/schemas/RouteCreatedMessage",
+            "route.updated": "#/components/schemas/RouteUpdatedMessage",
+            "route.removed": "#/components/schemas/RouteRemovedMessage",
+            "output.route.updated": "#/components/schemas/OutputRouteUpdatedMessage",
+            "master-mute.updated": "#/components/schemas/MasterMuteUpdatedMessage"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/HubInfoMessage"
+          },
+          {
+            "$ref": "#/components/schemas/InputCreatedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/InputUpdatedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/InputRemovedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/OutputUpdatedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/GroupUpdatedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RouteCreatedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RouteUpdatedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RouteRemovedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/OutputRouteUpdatedMessage"
+          },
+          {
+            "$ref": "#/components/schemas/MasterMuteUpdatedMessage"
+          }
+        ]
+      },
+      "GroupUpdatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "group.updated"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/GroupResponse"
+          }
+        }
+      },
+      "HubInfoMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "hub.info"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/HubInfoResponse"
+          }
+        }
+      },
+      "InputCreatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "input.created"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/InputResponse"
+          }
+        }
+      },
+      "InputRemovedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "input.removed"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/InputRemovedPayload"
+          }
+        }
+      },
+      "InputRemovedPayload": {
+        "type": "object",
+        "description": "The input that was removed",
+        "properties": {
+          "inputId": {
+            "type": "string"
+          }
+        }
+      },
+      "InputUpdatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "input.updated"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/InputResponse"
+          }
+        }
+      },
+      "MasterMuteUpdatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "master-mute.updated"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MasterMuteResponse"
+          }
+        }
+      },
+      "OutputRoutePayload": {
+        "type": "object",
+        "description": "One route on one output",
+        "properties": {
+          "outputId": {
+            "type": "string"
+          },
+          "route": {
+            "$ref": "#/components/schemas/RouteOnOutputResponse"
+          }
+        }
+      },
+      "OutputRouteUpdatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "output.route.updated"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OutputRoutePayload"
+          }
+        }
+      },
+      "OutputUpdatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "output.updated"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OutputResponse"
+          }
+        }
+      },
+      "RouteCreatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "route.created"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RouteResponse"
+          }
+        }
+      },
+      "RouteRemovedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "route.removed"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RouteRemovedPayload"
+          }
+        }
+      },
+      "RouteRemovedPayload": {
+        "type": "object",
+        "description": "The route that ended, and why",
+        "properties": {
+          "routeId": {
+            "type": "string"
+          },
+          "cause": {
+            "type": "string",
+            "description": "Why the route ended. An open-ended string; a client treats a value it does not know as UNKNOWN. Current values: STOPPED_BY_COMMAND, REPLACED, INPUT_DISABLED, OUTPUT_DISABLED, GROUP_DISABLED, INPUT_REMOVED, SOURCE_ENDED, FAILED, SHUTDOWN, UNKNOWN"
+          }
+        }
+      },
+      "RouteUpdatedMessage": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "route.updated"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RouteResponse"
           }
         }
       },
