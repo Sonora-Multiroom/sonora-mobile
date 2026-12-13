@@ -132,6 +132,8 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
 - **The app is restored from a backup onto a second phone**: each phone identifies itself separately, so
   they do not take the connection from each other.
 - **A playback fails and the hub removes it**: its card disappears, as with the periodic refresh today.
+- **The hub answers but its reports never arrive** (something on the way holds them back): the app
+  refreshes periodically, as with a hub without live updates.
 
 ## Requirements *(mandatory)*
 
@@ -153,6 +155,8 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
   confirmed, newer state, as today, so no control waits for a report that will not come.
 - **FR-007**: While the user drags a volume pill, the local value MUST keep winning over live updates
   until the interaction ends.
+- **FR-019**: Where a room carries several playbacks, Rooms and Now Playing MUST show the one that
+  started first, whether the app learnt it from a report or from a full reading.
 
 **What the periodic refresh did besides showing changes**
 
@@ -219,7 +223,9 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
   the connection or refuses it shows at once.
 - **Screens do not change.** No new screen, control or message, so no design update is needed.
 - **Telling the person that a playback failed** is out of scope. It would be a separate backlog item.
-- **Which playback is a room's main one** is not reported by the hub and is not needed here (see
+- **Which playback a room shows** (decided 2026-12-13): still one per room, the one that started
+  first, so an announcement or a second source does not take the card. The hub's main-playback notion
+  is not reported and not used (see
   [rooms-with-several-playbacks](../../docs/backlog/rooms-with-several-playbacks.md)).
 - **Extension states** keep today's timing while the Extensions tab is open. The backlog item proposed
   reading them only when a screen opens, which would have made that tab stop updating.

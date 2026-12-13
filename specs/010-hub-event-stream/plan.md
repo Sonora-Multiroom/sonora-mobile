@@ -20,6 +20,8 @@ Technically:
   [R4](research.md#r4-the-refresh-counter-and-messages)).
 - **What relied on the poll**: recent stations, the Extensions tab and the radio offer
   ([R9](research.md#r9-what-relied-on-the-25-s-poll)).
+- **One order for playbacks**: started first, so a room's card does not switch
+  ([R12](research.md#r12-the-order-of-playbacks)).
 - **Identity**: a random client identifier outside backups
   ([R8](research.md#r8-the-client-identifier)).
 - **No** new dependency, no design change, no hub change.
@@ -52,7 +54,7 @@ current state within 2 s of returning to the app
 
 | Principle / rule | Verdict | How |
 |---|---|---|
-| I. API contract fidelity | PASS | Only `/api/v2/**`; payloads decoded with the generated models inside `data/`; the hub gap (no report before a route plays) is in the spec and AGENTS.md. See the note below |
+| I. API contract fidelity | PASS, one deviation (Complexity Tracking) | Only `/api/v2/**`; payloads decoded with the generated models inside `data/`; the hub gap (no report before a route plays) is in the spec and AGENTS.md. See the note below |
 | II. Truthful UI | PASS | Nothing invented: state comes from reads and reports; stale state shown as today |
 | III. Shared-first | PASS | All logic in `commonMain`; platforms only supply a file path |
 | IV. Test-first | PASS | `applyChange`, the parser, the stream reader and the session modes are written test-first |
@@ -91,12 +93,13 @@ composeApp/src/commonMain/kotlin/sonora/multiroom/mobile/
 ├── data/HubRepository.kt               # + events(), StreamSignal
 ├── data/KtorHubRepository.kt           # + the stream request
 ├── data/SseParser.kt                   # new: lines -> events
-├── data/ApiMapping.kt                  # + message data -> HubChange
+├── data/HubEventMapping.kt             # new: message data -> HubChange
 ├── data/ClientIdStore.kt               # new
 ├── ui/session/HubSession.kt            # modes
 ├── ui/session/RecentStationTracker.kt  # due timer
 ├── ui/session/RadioAvailability.kt     # asks again after the hub returns
 ├── ui/settings/SettingsViewModel.kt    # extensions loop
+├── ui/startplayback/StartPlaybackViewModel.kt  # the radio retry asks for its read
 └── AppGraph.kt                         # client id wiring
 androidApp/…/SonoraApplication.kt       # path under noBackupFilesDir
 composeApp/src/iosMain/…/MainViewController.kt   # path (stub)
@@ -108,7 +111,7 @@ docs/testing/full-app-test.md, docs/hub-api-history.md, AGENTS.md
 ```
 
 **Structure Decision**: the existing layout. The change stays in `data/`, `domain/` and `ui/session/`,
-plus one view model.
+plus two view models.
 
 ## Implementation notes for tasks
 
@@ -129,4 +132,6 @@ plus one view model.
 
 ## Complexity Tracking
 
-No violations.
+| Violation | Why needed | Simpler alternative rejected because |
+|---|---|---|
+| Principle I, "the client MUST be generated": the request for `operationId openEventStream` is written by hand in `KtorHubRepository` (its payload models are generated) | A generated call returns only when the body ends, and this body never ends | Adding the operation's tag to the generator filter gives a function the app cannot use. The path, query and headers are checked by tests (T011) |

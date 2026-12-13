@@ -17,8 +17,14 @@ One thing to apply to a snapshot. Built from a stream message by the data layer.
 | `MasterMute(muted)` | `master-mute.updated` | set `masterMuted` |
 | `Unreadable` | a known event whose data cannot be read | not applied; the session does a full read |
 
-`applyChange(snapshot, change): HubSnapshot` is pure and tested first. Replacing keeps the item's
-place in the list; screens sort by name themselves.
+`applyChange(snapshot, change): HubSnapshot` is pure and tested first. For rooms, groups and sources,
+replacing keeps the item's place in the list; screens sort those by name themselves.
+
+**Playbacks have one order**: earliest `startedAt` first, those without one last, ties by id. The full
+read and `applyChange` both produce it. Rooms and Now Playing take a room's first playback, so the
+card keeps the one that started first when another joins the room (decided 2026-12-13). The hub's own
+order cannot be used: `GET /api/v2/routes` has no stable order. The hub sets `startedAt` once; pausing
+and moving keep it.
 
 `output.route.updated`, `hub.info` after the first, and unknown events produce no `HubChange`.
 

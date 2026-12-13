@@ -13,7 +13,8 @@ A cold flow; one collection is one stream. Cancelling it closes the connection. 
 | Answer | Signals |
 |---|---|
 | 200 `text/event-stream` | `Opened` on `hub.info`, then `Change`…, then `Ended(Closed)` when the body ends or an IO error breaks it |
-| no response or no `hub.info` within 3 s; an IO error before `Opened` | `Ended(Failed)` |
+| no response within 3 s; the body ends or an IO error breaks it before `hub.info` | `Ended(Failed)` |
+| 200 `text/event-stream`, but no `hub.info` within 3 s of the request | `Ended(NotOffered)`: the hub answers, its reports do not arrive |
 | no line, comments included, for 10 s after `Opened` | `Ended(Silent)` |
 | 503, or another 5xx | `Ended(Refused(Retry-After × 1000, else 30 000))` |
 | any other status, or 200 with another content type | `Ended(NotOffered)` |
@@ -29,11 +30,14 @@ cancels everything, the stream included.
 
 | Mode | Does | Leaves to |
 |---|---|---|
-| **Connecting** | opens a stream | `Opened` → full read → **Following**. `NotOffered` / `Refused` → **Polling**. `Failed` → `Unreachable`, wait, **Connecting** |
-| **Following** | applies changes; full read on `requestRefresh()` or `Unreadable` | `Closed` → **Connecting**, state unchanged. `Silent` / `Failed` → `Unreachable`, **Connecting**. A failed read → `Unreachable`, drop the stream, wait, **Connecting** |
+| **Connecting** | opens a stream | `Opened` → full read → **Following**. `NotOffered` / `Refused` → **Polling**. `Failed` → `Unreachable`, **Connecting** |
+| **Following** | applies changes; full read on `requestRefresh()` or `Unreadable` | `Closed` → **Connecting**, state unchanged. `Silent` / `Failed` → `Unreachable`, **Connecting**. A failed read → `Unreachable`, drop the stream, **Connecting** |
 | **Polling** | full read every 2.5 s and on `requestRefresh()` | first success after a failure → **Connecting**. After `Refused(t)`, also when `t` has passed → **Connecting** |
 
-"Wait" is 0, 1 s, then 2.5 s, reset after a stream stayed open 10 s; `requestRefresh()` cuts it short.
+Every return to **Connecting**, whatever ended the last stream (`Closed`, `Silent`, `Failed`, a failed
+read), first waits: 0, then 1 s, then 2.5 s and no longer. The sequence restarts after a stream stayed
+open 10 s, and `requestRefresh()` cuts a wait short. So a hub that closes every stream at once is asked
+at most every 2.5 s.
 
 Rules kept from today: at most one full read at a time; a result for an old address is dropped;
 `awaitFreshSnapshot` accepts only a read that started after the call.

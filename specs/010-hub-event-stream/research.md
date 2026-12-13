@@ -35,7 +35,9 @@ way.
 ## R2. Where silence is detected
 
 **Decision**: in the repository's stream reader. No line for 10 s ends the stream as `Silent`. The
-response and `hub.info` must arrive within 3 s (the usual hub timeout), else `Failed`.
+response and `hub.info` must arrive within 3 s (the usual hub timeout). No response is `Failed`. A 200
+with no `hub.info` is `NotOffered`: something on the way that holds the stream back must leave the app
+polling, not calling an answering hub unreachable (FR-014).
 
 **Rationale**: the reader is the only place that sees keep-alives. It runs apart from the full read,
 so a slow read cannot look like silence. The 3 s bound keeps recovery within 6 s (FR-013).
@@ -72,8 +74,8 @@ identifier for a moment.
 
 ## R6. Reconnect spacing
 
-**Decision**: wait 0, then 1 s, then 2.5 s between attempts, staying at 2.5 s. Reset after a stream has
-been open for 10 s.
+**Decision**: wait 0, then 1 s, then 2.5 s between attempts, staying at 2.5 s, whatever ended the last
+one. Reset after a stream has been open for 10 s.
 
 **Rationale**: recovery is at most 2.5 s + 3 s (FR-013: 6 s). A stream the hub closes at once, over
 and over, does not spin.
@@ -105,6 +107,7 @@ leave the previous process's dead stream counting against the hub's 8.
 | Recent stations (judged on each refresh) | The tracker asks for one full read when the earliest pending station becomes due |
 | Extensions tab (re-read on each refresh) | Its own 2.5 s loop while the tab is open and the hub answers |
 | Radio offer (asked when Start Playback opens) | Also asked again after the hub comes back, if it had been asked before |
+| Radio offer's one retry after an unanswered request (waits for the next read) | It asks for that read |
 | Volume settling, Now Playing, settings removals, start recovery | None: each already calls `requestRefresh()` (to be confirmed per action path by tests) |
 
 ## R10. Testing on the phone without touching the hub's settings
@@ -131,6 +134,20 @@ the app reads the payloads with the ordinary response models.
 
 **Note**: an ignored file left from an earlier generation is not deleted; remove
 `composeApp/build/generated/openapi` once, or clean it in the task.
+
+## R12. The order of playbacks
+
+**Decision**: order by `startedAt`, then id, those without a start last, in the full read and after each
+change ([data model](data-model.md)). A room's card shows the first.
+
+**Rationale**: the hub lists routes from a `ConcurrentHashMap`, so their order says nothing, while
+`applyChange` adds a new one at the end. Without one order, a room with two playbacks (allowed since
+0.1.21) would change its card at the next full read. The owner chose "started first" (2026-12-13): an
+announcement or a second source does not take the card.
+
+**Alternatives**: started last (the newest takes the card until it ends); ordering only inside
+`occupancy` (the lists of names in Settings and Start Playback would still differ between a report and
+a read).
 
 ## Not done
 
