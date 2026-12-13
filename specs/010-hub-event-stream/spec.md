@@ -49,7 +49,8 @@ shows within a second. Then leave the house quiet and check on the hub that the 
 5. **Given** the user is dragging a volume pill, **When** another client changes the same volume,
    **Then** the pill follows the finger until the drag ends.
 6. **Given** nothing changes on the hub, **When** a screen stays open for 10 minutes, **Then** the app
-   makes no further requests for the hub's state.
+   makes no further requests for the hub's state, apart from one reading when a radio station reaches
+   its 30 seconds (FR-009).
 7. **Given** Settings is open, **When** another client turns a room, group or source on or off, adds a
    runtime source or removes one, **Then** the list shows it within 1 second.
 
@@ -161,8 +162,8 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
 **What the periodic refresh did besides showing changes**
 
 - **FR-008**: While the Extensions tab is open, extension states MUST stay as current as today (the hub
-  does not report them), and they MUST be read again when Start Playback opens and after a
-  reconnection.
+  does not report them), and they MUST be read again when Start Playback opens and after an
+  outage.
 - **FR-009**: A radio station that has played for 30 seconds MUST still become "recent" when nothing
   else changes on the hub (MOB-009).
 - **FR-010**: Every behaviour that today completes on a following refresh (a removal disappearing from
@@ -205,7 +206,8 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
 - **SC-001**: With live updates, a change made by another client appears on the open screen within
   1 second in at least 95% of tries on a healthy home network.
 - **SC-002**: With nothing changing and a screen open for 10 minutes (Extensions tab excepted), the app
-  makes no requests for the hub's state after the first reading.
+  makes no requests for the hub's state after the first reading, apart from one when a radio station
+  reaches its 30 seconds (FR-009).
 - **SC-003**: After each of a return to the app, a Wi-Fi drop and a hub restart, the screen matches the
   hub in every room, group, source and playback, with nothing left over.
 - **SC-004**: With the hub switched off, the app stays responsive, shows the unreachable state within
@@ -240,10 +242,10 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
 - **HUB-046 (API 0.1.38)**: the hub's live updates
   ([multiroom-ai pull request 25](https://github.com/tiger-seo/multiroom-ai/pull/25), still open on
   2026-12-13). The home hub already reports API 0.1.38 and lists the event stream (read 2026-12-13).
-- **The API contract in this repository** must be at 0.1.38, with its entry in `docs/hub-api-history.md`.
-- **Constitution amendment**: Principle V requires polling because "the hub has no push channel". It
-  must be amended before this feature's plan can pass the Constitution Check. AGENTS.md ("Hub gaps")
-  must change in the same way.
+- **The API contract in this repository** is at 0.1.38, with its entry in `docs/hub-api-history.md`
+  (done 2026-12-13).
+- **Constitution amendment** (done 2026-12-13, version 1.7.0): Principle V required polling because
+  "the hub has no push channel". It was amended, and AGENTS.md ("Hub gaps") with it.
 - **Earlier requirements this replaces** when live updates are available: feature 001's periodic refresh
   (its FR-005) and its 6-second promise for a silently lost hub (its SC-005, subject to FR-012 here).
 - **Full app test**: `docs/testing/full-app-test.md` must cover this feature before its pull request.

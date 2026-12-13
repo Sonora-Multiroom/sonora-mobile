@@ -96,8 +96,9 @@ implementing session has before the user installs the APK.
 - While the app is in the foreground it MUST follow the event stream. The hub replays nothing, so
   on every connect the app MUST open the stream first and then read the whole state.
 - The app MUST poll (~2.5 s) the whole state only while the hub cannot offer the stream (no such
-  endpoint, switched off or refused), and MUST try the stream again later. State the stream does
-  not carry (extension states) MAY be re-read at that rate while a screen shows it.
+  endpoint, switched off or refused) or its messages do not arrive (the hub answers the request, but
+  the first message does not come within 3 s), and MUST try the stream again later. State the stream
+  does not carry (extension states) MAY be re-read at that rate while a screen shows it.
 - In the background the app MUST keep no connection to the hub and make no requests.
 - The client MUST tolerate a newer hub: ignore unknown JSON fields, map unknown enum values to an
   explicit Unknown, and never fail a whole response because of one unrecognised value.
@@ -220,4 +221,4 @@ Rationale: each dependency is a multiplatform compatibility risk and a future iO
 - Reviews of specs, plans and implementations MUST check compliance with every principle;
   unjustified complexity or deviation is a blocking finding.
 
-**Version**: 1.7.0 | **Ratified**: 2026-10-01 | **Last Amended**: 2026-12-13
+**Version**: 1.7.1 | **Ratified**: 2026-10-01 | **Last Amended**: 2026-12-13

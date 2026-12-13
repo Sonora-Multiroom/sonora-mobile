@@ -31,7 +31,7 @@ reach port 8081; ask the user before changing it.
 |---|---|---|
 | 1 | From the PC: start, pause, resume, stop; change a room's volume and a group member's; mute a room; master mute on and off | Each shows on the open screen within 1 s (time with a `screencap` loop) |
 | 2 | From the PC: turn a room, a group and a source off and on; add, rename and remove a runtime source (in the test room) | Settings and Start Playback follow within 1 s |
-| 3 | Leave Rooms open and the house quiet for 10 minutes | The proxy log shows one open stream and no other request |
+| 3 | Leave Rooms open and the house quiet for 10 minutes | The proxy log shows one open stream and no other request (a station started within 30 s before causes one read) |
 | 4 | Move between Rooms, Now Playing, Start Playback and Settings | No new stream is opened |
 | 5 | Press Home; wait 1 minute; change something from the PC; return | Stream closed within 5 s of leaving, no requests while away; current state within 2 s of returning |
 | 6 | Proxy `freeze`; later `pass` | Banner and disabled controls within 10 s; live data within 6 s of `pass` |
