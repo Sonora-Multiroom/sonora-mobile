@@ -8,8 +8,8 @@ are listed under "Development" when they affect contributors.
 
 ## [0.10.0-alpha] - Unreleased
 
-The app follows the hub's changes as they happen ([spec](specs/010-hub-event-stream/), pull request
-to follow).
+The app follows the hub's changes as they happen ([spec](specs/010-hub-event-stream/),
+[#27](https://github.com/Sonora-Multiroom/sonora-mobile/pull/27)).
 
 ### Changed
 
