@@ -6,6 +6,21 @@ User-facing changes to the Sonora Multiroom mobile app, one entry per feature. T
 the feature's spec folder and pull request. Repository-only changes (documentation, CI, tooling)
 are listed under "Development" when they affect contributors.
 
+## [0.10.0-alpha] - Unreleased
+
+The app follows the hub's changes as they happen ([spec](specs/010-hub-event-stream/),
+[#27](https://github.com/Sonora-Multiroom/sonora-mobile/pull/27)).
+
+### Changed
+
+- What changes elsewhere (another phone, the hub itself, a playback ending) shows at once, on hubs
+  that offer live updates (API 0.1.38). Older hubs work as before.
+- While nothing happens, the phone no longer asks the hub for its state every few seconds.
+- A hub that goes silent without closing the connection is reported after up to 10 seconds.
+- On a hub with live updates, a playback started from somewhere else appears once it plays, without
+  a "Starting…" card first.
+- "Move to room…" names, for a room with several playbacks, the one that started first.
+
 ## [0.9.0-alpha] - Unreleased
 
 Find and play radio stations ([spec](specs/009-radio-stations/), pull request to follow).

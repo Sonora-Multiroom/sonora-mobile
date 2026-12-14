@@ -20,8 +20,9 @@ enum class RadioOffer {
 
 /**
  * Whether the hub offers radio (MOB-009): the extension `radio` is listed as active. Asked when
- * Start Playback opens, never on the 2.5 s poll. `Unknown` and `NotOffered` look the same on
- * screen: nothing.
+ * Start Playback opens, and again when the hub comes back after being unreachable (it may have
+ * restarted with other extensions), if it had been asked before. `Unknown` and `NotOffered` look
+ * the same on screen: nothing.
  */
 class RadioAvailability(private val session: HubSession, scope: CoroutineScope) {
     private val _state = MutableStateFlow(RadioOffer.Unknown)
@@ -34,6 +35,20 @@ class RadioAvailability(private val session: HubSession, scope: CoroutineScope) 
                 .map { (it as? SessionState.Connected)?.address }
                 .distinctUntilChanged()
                 .collect { _state.value = RadioOffer.Unknown }
+        }
+        scope.launch {
+            var away = false
+            session.state.collect { s ->
+                when ((s as? SessionState.Connected)?.connection) {
+                    is Connection.Unreachable -> away = true
+                    Connection.Live -> if (away) {
+                        away = false
+                        if (_state.value != RadioOffer.Unknown) launch { refresh() }
+                    }
+
+                    else -> Unit
+                }
+            }
         }
     }
 

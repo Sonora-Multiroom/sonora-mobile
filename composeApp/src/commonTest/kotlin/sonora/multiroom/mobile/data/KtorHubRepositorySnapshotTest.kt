@@ -220,6 +220,24 @@ class KtorHubRepositorySnapshotTest {
     }
 
     @Test
+    fun playbacksComeInStartOrderWhateverOrderTheHubListsThemIn() = runTest {
+        fun route(id: String, startedAt: String?) =
+            """{"routeId":"$id","inputId":"i","targetId":"a","targetType":"SINGLE_OUTPUT","status":"ACTIVE"${startedAt?.let { ""","startedAt":"$it"""" } ?: ""}}"""
+        val s = snapshotOf(
+            Hub(
+                routes = "[" + listOf(
+                    route("z", null),
+                    route("late", "2026-12-13T11:00:00Z"),
+                    route("b", "2026-12-13T10:00:00Z"),
+                    route("y", null),
+                    route("a", "2026-12-13T10:00:00Z"),
+                ).joinToString(",") + "]",
+            ),
+        )
+        assertEquals(listOf("a", "b", "late", "y", "z"), s.routes.map { it.id })
+    }
+
+    @Test
     fun routeOutputsAreMapped() = runTest {
         fun route(id: String, outputs: String?) =
             """{"routeId":"$id","inputId":"i","targetId":"g","targetType":"OUTPUT_GROUP","status":"ACTIVE"${outputs?.let { ""","outputs":$it""" } ?: ""}}"""

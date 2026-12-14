@@ -147,9 +147,18 @@ class NowPlayingViewModel(
     fun onVisible() {
         visible = true
         session.acquire()
-        // Showing again (Start Playback closed): the first show already starts the loop's refresh.
-        if (shownBefore) session.requestRefresh()
+        // Showing again (Start Playback closed), or first showing a playback the session no longer
+        // lists while it was already connected: nothing else may be coming, so a read decides.
+        if (shownBefore || listedAsGone()) session.requestRefresh()
         shownBefore = true
+    }
+
+    /** False while a fence is still open: whoever set it has already asked for the read. */
+    private fun listedAsGone(): Boolean {
+        val s = session.state.value as? SessionState.Connected ?: return false
+        val snapshot = s.snapshot ?: return false
+        if (fenceSeq?.let { s.refreshSeq <= it } == true) return false
+        return NowPlayingBuilder.build(snapshot, followedRouteId) is NowPlayingContent.Gone
     }
 
     fun onHidden() {

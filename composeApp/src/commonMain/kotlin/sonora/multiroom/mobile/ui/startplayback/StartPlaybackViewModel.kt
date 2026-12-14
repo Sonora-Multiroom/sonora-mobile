@@ -326,6 +326,8 @@ class StartPlaybackViewModel(
             is StartAttempt.Failed -> {
                 _state.update { derive(it.copy(starting = false, message = startFailureMessage(attempt.failure))) }
                 starter.consume()
+                // What the hub reported while the start ran was left aside, and may be all it says.
+                onSession(session.state.value)
             }
         }
     }
@@ -348,6 +350,7 @@ class StartPlaybackViewModel(
             // The hub did not answer: once more, after the first refresh that started after that failure.
             // The session may still say "live" from before the network was lost, so that is not waited on.
             val fence = session.startedSeq
+            session.requestRefresh()
             session.state.first { it is SessionState.Connected && it.refreshSeq > fence }
             availability.refresh()
         }

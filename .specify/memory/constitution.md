@@ -48,7 +48,8 @@ hub-side `/api/v2` wrapper would duplicate it.
   vs failed (route `status = FAILED`).
 - Every user action's outcome MUST be confirmed by hub state. While the user is interacting with
   a control, its local value wins; after the interaction ends and the request completes, the next
-  refresh reconciles it. Volume changes are sent throttled, not on every drag event.
+  hub state the app reads or is sent reconciles it. Volume changes are sent throttled, not on every
+  drag event.
 - Values the hub does not provide but the UI needs (e.g. input kind inferred from `uri`) MUST be
   derived in exactly one documented function, never re-derived ad hoc in screens.
 
@@ -71,10 +72,13 @@ assumptions spread.
 
 - Logic that turns hub data into UI state MUST be written test-first in `commonTest`: joining
   outputs, groups, routes and inputs; group membership and "what plays on output X"; input-kind
-  inference; enabled/available/status mapping; error mapping. Tests are written and seen failing
-  before the implementation.
+  inference; enabled/available/status mapping; error mapping; applying the event stream's messages
+  to that state; choosing between the stream and polling. Tests are written and seen failing before
+  the implementation.
 - The repository layer MUST be tested against a fake HTTP engine (Ktor `MockEngine`) with
   responses shaped by `api/openapi.json`, including RFC 7807 error bodies and network failures.
+  Its reading of the event stream MUST be tested the same way, including silence and a stream that
+  ends.
 - Compose UI tests are optional until a feature spec asks for them.
 - A change is done only when `./gradlew :androidApp:assembleDebug` succeeds and all tests pass
   (`:composeApp:testAndroidHostTest`, `:composeApp:allTests`).
@@ -86,8 +90,16 @@ implementing session has before the user installs the APK.
 
 - The hub may be offline, restarting or unreachable. The app MUST NOT crash or hang on that; it
   MUST show a clear connection state and recover on its own when the hub returns.
-- Requests MUST use short timeouts. Polling (~2.5 s) runs only while the app is in the foreground
-  and stops in the background (the hub has no push channel).
+- Requests MUST use short timeouts. The one exception is the event stream (`GET /api/v2/events`,
+  HUB-046, API 0.1.38), which stays open: it has no request timeout, and 10 s with nothing from the
+  hub (two of its 5 s keep-alives) MUST count as a lost hub.
+- While the app is in the foreground it MUST follow the event stream. The hub replays nothing, so
+  on every connect the app MUST open the stream first and then read the whole state.
+- The app MUST poll (~2.5 s) the whole state only while the hub cannot offer the stream (no such
+  endpoint, switched off or refused) or its messages do not arrive (the hub answers the request, but
+  the first message does not come within 3 s), and MUST try the stream again later. State the stream
+  does not carry (extension states) MAY be re-read at that rate while a screen shows it.
+- In the background the app MUST keep no connection to the hub and make no requests.
 - The client MUST tolerate a newer hub: ignore unknown JSON fields, map unknown enum values to an
   explicit Unknown, and never fail a whole response because of one unrecognised value.
 - RFC 7807 problem details MUST be shown to the user in plain words, never as raw messages, codes
@@ -96,6 +108,8 @@ implementing session has before the user installs the APK.
   with no default; cleartext is allowed app-wide because the address is user-entered.
 
 Rationale: a home LAN hub restarts, sleeps and changes address; the app must treat that as normal.
+The house is usually quiet, so being told about changes keeps the phone's radio asleep, and reading
+everything on each connect keeps a missed change from staying on screen.
 
 ### VI. Design Fidelity & Accessibility
 
@@ -207,4 +221,4 @@ Rationale: each dependency is a multiplatform compatibility risk and a future iO
 - Reviews of specs, plans and implementations MUST check compliance with every principle;
   unjustified complexity or deviation is a blocking finding.
 
-**Version**: 1.6.0 | **Ratified**: 2026-10-01 | **Last Amended**: 2026-11-16
+**Version**: 1.7.1 | **Ratified**: 2026-10-01 | **Last Amended**: 2026-12-13

@@ -1,5 +1,7 @@
 package sonora.multiroom.mobile.ui.startplayback
 
+import sonora.multiroom.mobile.domain.HubChange
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -1013,7 +1015,10 @@ class StartPlaybackViewModelTest {
     @Test
     fun anUnreachableFirstAnswerIsAskedAgainAfterTheFirstRefreshThatStartedAfterIt() = runViewModelTest {
         var up = false
-        val s = live(radio = true, script = { it.extensionsResult = { if (up) HubResult.Ok(radioInventory) else unreachable } })
+        val s = live(radio = true, script = {
+            it.extensionsResult = { if (up) HubResult.Ok(radioInventory) else unreachable }
+            it.snapshotDelayMs = 100
+        })
         // The session still says live from before; that must not trigger the second question.
         assertEquals(1, s.repo.extensionsCalls)
         assertNull(s.ui.radio)
@@ -1039,7 +1044,10 @@ class StartPlaybackViewModelTest {
 
     @Test
     fun noSecondQuestionIsAskedOnceTheScreenIsHidden() = runViewModelTest {
-        val s = live(radio = true, script = { it.extensionsResult = { unreachable } })
+        val s = live(radio = true, script = {
+            it.extensionsResult = { unreachable }
+            it.snapshotDelayMs = 100
+        })
         s.vm.onHidden()
         advanceTimeBy(30_000); runCurrent()
         assertEquals(1, s.repo.extensionsCalls)
@@ -1108,6 +1116,38 @@ class StartPlaybackViewModelTest {
         s.vm.onHidden(); s.vm.onVisible(); runCurrent()
         assertNotNull(s.ui.radio)
         assertEquals(mango, s.ui.selectedStation)
+        s.vm.onHidden()
+    }
+
+    // ---- Following the stream (MOB-010) --------------------------------------------------------
+
+    @Test
+    fun followingRadioIsOfferedWhenTheFirstQuestionIsUnansweredAndTheSecondIsNot() = runViewModelTest {
+        var up = false
+        val s = live(radio = true, script = {
+            it.followStream()
+            it.extensionsResult = { if (up) HubResult.Ok(radioInventory) else unreachable }
+        })
+        assertEquals(1, s.repo.extensionsCalls)
+        up = true
+        s.repo.send(StreamSignal.Opened); runCurrent()
+        assertEquals(2, s.repo.extensionsCalls)
+        assertNotNull(s.ui.radio)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingWhatWasReportedDuringAFailedStartIsShownAfterIt() = runViewModelTest {
+        val s = live(script = { it.followStream() })
+        s.repo.send(StreamSignal.Opened); runCurrent()
+        s.vm.onSelectSource("jazz")
+        s.vm.onSelectTarget(bedroom)
+        s.repo.startDelayMs = 100
+        s.repo.startResult = { HubResult.Err(HubError.Rejected(500, null)) }
+        s.vm.onPlay(); runCurrent()
+        s.repo.send(StreamSignal.Change(HubChange.RoomUpdated(room("bedroom", "Bed Room")))); runCurrent()
+        advanceTimeBy(101); runCurrent()
+        assertEquals("Bed Room", s.ui.content?.targets?.first { it.target == bedroom }?.name)
         s.vm.onHidden()
     }
 }

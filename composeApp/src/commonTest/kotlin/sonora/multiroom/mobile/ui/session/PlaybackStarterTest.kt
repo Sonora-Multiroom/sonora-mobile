@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui.session
 
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -58,8 +59,9 @@ class PlaybackStarterTest {
         val attempt get() = starter.attempt.value
     }
 
-    private fun TestScope.setup(initial: HubSnapshot = snapshot()): Setup {
+    private fun TestScope.setup(initial: HubSnapshot = snapshot(), follow: Boolean = false): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, now = { currentTime })
         val messages = AppMessages()
         val posted = mutableListOf<String>()
@@ -67,6 +69,10 @@ class PlaybackStarterTest {
         runCurrent()
         factory.last.snapshotResult = { HubResult.Ok(initial) }
         session.acquire(); runCurrent()
+        if (follow) {
+            factory.last.send(StreamSignal.Opened)
+            runCurrent()
+        }
         return Setup(PlaybackStarter(backgroundScope, session, messages), session, factory, posted)
     }
 
@@ -511,5 +517,18 @@ class PlaybackStarterTest {
         s.repo.startResults += HubResult.Err(HubError.Rejected(502, null))
         t.starter.start(StartWhat.Station(mango), bedroom, stationNames); runCurrent()
         assertEquals(emptyList(), t.tracker.pending.value)
+    }
+
+    // ---- Following the stream (MOB-010) --------------------------------------------------------
+
+    @Test
+    fun followingAStartedPlaybackIsInTheSnapshotAfterTheReadTheStartAsksFor() = runTest {
+        val s = setup(follow = true)
+        s.repo.startResults += HubResult.Ok(route("r9", status = RouteStatus.Starting))
+        s.repo.snapshotResult = { HubResult.Ok(snapshot(routes = listOf(route("r9", status = RouteStatus.Starting)))) }
+        s.startJazz(); runCurrent()
+        val state = s.session.state.value as SessionState.Connected
+        assertEquals(listOf("r9"), state.snapshot?.routes?.map { it.id })
+        s.session.release()
     }
 }

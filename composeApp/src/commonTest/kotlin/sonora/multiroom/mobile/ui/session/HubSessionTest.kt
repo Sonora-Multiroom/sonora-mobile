@@ -1,16 +1,21 @@
 package sonora.multiroom.mobile.ui.session
 
+import sonora.multiroom.mobile.domain.Room
+import sonora.multiroom.mobile.domain.HubChange
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubRepository
 import sonora.multiroom.mobile.data.HubRepositoryFactory
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
+import sonora.multiroom.mobile.data.StreamEnd
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.ui.rooms.FakeFactory
 import sonora.multiroom.mobile.ui.rooms.oneRoomSnapshot
 import sonora.multiroom.mobile.ui.rooms.unreachable
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -39,6 +44,10 @@ private class CountingFactory : HubRepositoryFactory {
             }
 
             override suspend fun snapshot(): HubResult<HubSnapshot> = fail()
+            override fun events(clientId: String) = flow<StreamSignal> {
+                calls++
+                emit(StreamSignal.Ended(StreamEnd.Failed))
+            }
             override suspend fun setRoomVolume(roomId: String, volume: Int) = fail()
             override suspend fun stopRoute(routeId: String) = fail()
             override suspend fun setRoutePaused(routeId: String, paused: Boolean) = fail()
@@ -69,8 +78,9 @@ class HubSessionTest {
         val repo get() = factory.last
     }
 
-    private fun TestScope.setup(address: HubAddress? = this@HubSessionTest.address): Setup {
+    private fun TestScope.setup(address: HubAddress? = this@HubSessionTest.address, follow: Boolean = false): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val store = InMemoryHubAddressStore(address)
         // `now` is offset from the scheduler so lastSuccessAt is distinguishable from 0.
         val session = HubSession(store, factory, backgroundScope, now = { 1_000L + currentTime })
@@ -343,7 +353,7 @@ class HubSessionTest {
         advanceTimeBy(1000)
         assertEquals(1, s.repo.concurrentSnapshots)
         s.session.release()
-        runCurrent()
+        advanceTimeBy(1_000); runCurrent()
         assertEquals(0, s.repo.concurrentSnapshots)
         advanceTimeBy(10_000); runCurrent()
         assertNull(s.connected().snapshot)
@@ -481,5 +491,393 @@ class HubSessionTest {
         advanceTimeBy(5_001); runCurrent()
         assertNull(result)
         assertEquals(0, s.repo.snapshotCalls)
+    }
+
+    // ---- Following the stream (MOB-010) ----------------------------------------------------------
+
+    private fun Setup.open() = repo.send(StreamSignal.Opened)
+    private fun Setup.change(change: HubChange) = repo.send(StreamSignal.Change(change))
+
+    /** Ends the newest stream and lets the session react. */
+    private fun TestScope.lose(s: Setup, end: StreamEnd) {
+        s.repo.send(StreamSignal.Ended(end))
+        runCurrent()
+    }
+
+    private fun TestScope.opened(s: Setup) {
+        s.open()
+        runCurrent()
+    }
+
+    /** A held session on an open stream that has read the state once. */
+    private fun TestScope.following(): Setup {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        opened(s)
+        return s
+    }
+
+    private fun roomVolume(volume: Int) = HubChange.RoomUpdated(Room("a", "A", volume, muted = false, enabled = true, available = true))
+    private fun Setup.shownVolume() = connected().snapshot?.rooms?.single()?.volume
+
+    @Test
+    fun nothingIsReadBeforeTheStreamOpensThenExactlyOnce() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        assertEquals(1, s.repo.streamCalls)
+        assertEquals(0, s.repo.snapshotCalls)
+        opened(s)
+        assertEquals(1, s.repo.snapshotCalls)
+        assertEquals(Connection.Live, s.connected().connection)
+        repeat(120) {
+            advanceTimeBy(5_000); runCurrent()
+        }
+        assertEquals(1, s.repo.snapshotCalls)
+        assertEquals(1, s.repo.streamCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun aChangeUpdatesTheSnapshotAndLeavesTheRefreshSeq() = runTest {
+        val s = following()
+        val seq = s.connected().refreshSeq
+        s.change(roomVolume(65)); runCurrent()
+        assertEquals(65, s.shownVolume())
+        assertEquals(seq, s.connected().refreshSeq)
+        assertEquals(1, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun anUnreadableReportCausesOneFullRead() = runTest {
+        val s = following()
+        s.change(HubChange.Unreadable); runCurrent()
+        assertEquals(2, s.repo.snapshotCalls)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(2, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun requestRefreshWhileFollowingReadsOnceAndPassesTheFence() = runTest {
+        val s = following()
+        s.repo.snapshotResult = { HubResult.Ok(muted(true)) }
+        var result: HubSnapshot? = null
+        backgroundScope.launch { result = s.session.awaitFreshSnapshot() }
+        runCurrent()
+        assertEquals(2, s.repo.snapshotCalls)
+        assertEquals(true, result?.masterMuted)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(2, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun changesSentWhileAReadRunsAreAppliedOnTopOfItAndPublishedOnce() = runTest {
+        val s = setup(follow = true)
+        s.repo.snapshotDelayMs = 1_000
+        s.session.acquire(); runCurrent()
+        val published = mutableListOf<Int?>()
+        backgroundScope.launch {
+            s.session.state.collect { state -> (state as? SessionState.Connected)?.snapshot?.let { published += it.rooms.single().volume } }
+        }
+        opened(s)
+        advanceTimeBy(500); runCurrent()
+        s.change(roomVolume(20))
+        s.change(roomVolume(30))
+        runCurrent()
+        assertEquals(emptyList(), published)
+        advanceTimeBy(501); runCurrent()
+        assertEquals(listOf<Int?>(30), published)
+        assertEquals(1, s.repo.maxConcurrentSnapshots)
+        s.session.release()
+    }
+
+    @Test
+    fun theClientIdReachesTheStream() = runTest {
+        val factory = FakeFactory { currentTime }
+        val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, clientId = { "my-id" })
+        runCurrent()
+        session.acquire(); runCurrent()
+        assertEquals(listOf("my-id"), factory.last.streamClientIds)
+        session.release()
+    }
+
+    // ---- Losing the stream -------------------------------------------------------------------------
+
+    @Test
+    fun aClosedStreamIsReopenedAndTheStateReadAgainWithoutEverBeingUnreachable() = runTest {
+        val s = following()
+        val seen = mutableListOf<Connection>()
+        backgroundScope.launch { s.session.state.collect { (it as? SessionState.Connected)?.let { c -> seen += c.connection } } }
+        runCurrent()
+        lose(s, StreamEnd.Closed)
+        assertEquals(2, s.repo.streamCalls)
+        opened(s)
+        assertEquals(2, s.repo.snapshotCalls)
+        assertTrue(seen.all { it == Connection.Live }, seen.toString())
+        s.session.release()
+    }
+
+    @Test
+    fun aSilentHubIsUnreachableAtOnceWithTheSnapshotKeptAndIsAskedAgain() = runTest {
+        val s = following()
+        val snapshot = s.connected().snapshot
+        lose(s, StreamEnd.Silent)
+        assertEquals(Connection.Unreachable(1_000L), s.connected().connection)
+        assertEquals(snapshot, s.connected().snapshot)
+        assertEquals(1, s.repo.snapshotCalls)
+        assertEquals(2, s.repo.streamCalls)
+        opened(s)
+        assertEquals(Connection.Live, s.connected().connection)
+        s.session.release()
+    }
+
+    @Test
+    fun failedOpensAreSpacedOutAndTheSequenceRestartsAfterAStreamStayedOpen() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        for (wait in listOf(0L, 1_000L, 2_500L, 2_500L)) {
+            lose(s, StreamEnd.Failed)
+            assertEquals(Connection.Unreachable(null), s.connected().connection)
+            advanceTimeBy(wait); runCurrent()
+        }
+        assertEquals(listOf(0L, 0L, 1_000L, 3_500L, 6_000L), s.repo.streamTimes)
+        assertEquals(0, s.repo.snapshotCalls)
+
+        opened(s)
+        advanceTimeBy(10_000); runCurrent()
+        lose(s, StreamEnd.Closed)
+        assertEquals(16_000L, s.repo.streamTimes.last())
+        lose(s, StreamEnd.Failed)
+        advanceTimeBy(999); runCurrent()
+        assertEquals(6, s.repo.streamCalls)
+        advanceTimeBy(1); runCurrent()
+        assertEquals(17_000L, s.repo.streamTimes.last())
+        s.session.release()
+    }
+
+    @Test
+    fun aHubThatClosesEveryStreamAtOnceIsNotAskedInATightLoop() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        for (wait in listOf(0L, 1_000L, 2_500L, 2_500L)) {
+            opened(s)
+            lose(s, StreamEnd.Closed)
+            advanceTimeBy(wait); runCurrent()
+        }
+        assertEquals(listOf(0L, 0L, 1_000L, 3_500L, 6_000L), s.repo.streamTimes)
+        s.session.release()
+    }
+
+    @Test
+    fun aFailedReadWhileFollowingDropsTheStreamAndOpensANewOne() = runTest {
+        val s = following()
+        s.repo.snapshotResult = { unreachable }
+        s.session.requestRefresh(); runCurrent()
+        assertEquals(Connection.Unreachable(1_000L), s.connected().connection)
+        assertEquals(1, s.repo.cancelledStreams)
+        assertEquals(2, s.repo.streamCalls)
+        assertEquals(1, s.repo.openStreams)
+        s.session.release()
+    }
+
+    @Test
+    fun requestRefreshCutsAWaitShort() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        lose(s, StreamEnd.Failed)
+        lose(s, StreamEnd.Failed)
+        advanceTimeBy(100); runCurrent()
+        assertEquals(2, s.repo.streamCalls)
+        s.session.requestRefresh(); runCurrent()
+        assertEquals(3, s.repo.streamCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun dataIsLiveWithinSixSecondsOfTheHubAnsweringAgain() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        repeat(6) {
+            lose(s, StreamEnd.Failed)
+            advanceTimeBy(2_500); runCurrent()
+        }
+        // The hub is back just after an attempt failed: one more wait, then the stream and the read.
+        val back = currentTime
+        lose(s, StreamEnd.Failed)
+        advanceTimeBy(2_500); runCurrent()
+        opened(s)
+        assertEquals(Connection.Live, s.connected().connection)
+        assertTrue(currentTime - back <= 6_000)
+        s.session.release()
+    }
+
+    @Test
+    fun aScreenHandingOverToAnotherKeepsTheStream() = runTest {
+        val s = following()
+        // The screen being left lets go before the next one takes hold.
+        s.session.release()
+        advanceTimeBy(999); runCurrent()
+        s.session.acquire(); runCurrent()
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(1, s.repo.streamCalls)
+        assertEquals(1, s.repo.openStreams)
+        assertEquals(1, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun theStreamIsClosedASecondAfterTheLastRelease() = runTest {
+        val s = following()
+        s.session.release()
+        advanceTimeBy(999); runCurrent()
+        assertEquals(1, s.repo.openStreams)
+        advanceTimeBy(1); runCurrent()
+        assertEquals(0, s.repo.openStreams)
+    }
+
+    @Test
+    fun releaseClosesTheStreamAndAcquireOpensANewOneAndReads() = runTest {
+        val s = following()
+        s.session.release()
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(0, s.repo.openStreams)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(1, s.repo.streamCalls)
+        assertEquals(1, s.repo.snapshotCalls)
+        s.session.acquire(); runCurrent()
+        assertEquals(61_000L, s.repo.streamTimes.last())
+        opened(s)
+        assertEquals(2, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun acquireAndANewAddressConnectAtOnceEvenWhenTheWaitHasGrown() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        repeat(3) {
+            lose(s, StreamEnd.Failed)
+            advanceTimeBy(2_500); runCurrent()
+        }
+        lose(s, StreamEnd.Failed)
+        s.session.release()
+        advanceTimeBy(1_000); runCurrent()
+        s.session.acquire(); runCurrent()
+        assertEquals(currentTime, s.repo.streamTimes.last())
+
+        repeat(3) {
+            lose(s, StreamEnd.Failed)
+            advanceTimeBy(2_500); runCurrent()
+        }
+        lose(s, StreamEnd.Failed)
+        val other = HubAddress("http://other:8080")
+        s.store.save(other); runCurrent()
+        assertEquals(listOf(currentTime), s.factory.repositories.getValue(other).streamTimes)
+        s.session.release()
+    }
+
+    @Test
+    fun aNewAddressClosesTheOldStreamAndIgnoresWhatItStillSends() = runTest {
+        val s = following()
+        val old = s.repo
+        s.store.save(HubAddress("http://other:8080"))
+        old.send(StreamSignal.Change(roomVolume(99)))
+        runCurrent()
+        assertEquals(0, old.openStreams)
+        assertNull(s.connected().snapshot)
+        opened(s)
+        assertEquals(50, s.shownVolume())
+        old.send(StreamSignal.Change(roomVolume(99))); runCurrent()
+        assertEquals(50, s.shownVolume())
+        s.session.release()
+    }
+
+    // ---- A hub without the stream ------------------------------------------------------------------
+
+    @Test
+    fun aHubWithoutTheStreamIsPolledAndNotAskedForItAgainWhileReadsSucceed() = runTest {
+        val s = setup()
+        s.session.acquire(); runCurrent()
+        repeat(8) {
+            advanceTimeBy(2_500); runCurrent()
+        }
+        assertEquals(9, s.repo.snapshotCalls)
+        assertEquals(1, s.repo.streamCalls)
+        assertEquals(Connection.Live, s.connected().connection)
+        s.session.release()
+    }
+
+    @Test
+    fun theStreamIsAskedForAgainOnReturnAndForANewAddress() = runTest {
+        val s = setup()
+        s.session.acquire(); runCurrent()
+        s.session.release()
+        advanceTimeBy(1_000); runCurrent()
+        s.session.acquire(); runCurrent()
+        assertEquals(2, s.repo.streamCalls)
+        val other = HubAddress("http://other:8080")
+        s.store.save(other); runCurrent()
+        assertEquals(1, s.factory.repositories.getValue(other).streamCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun theStreamIsAskedForAgainAfterAFailedReadFollowedByAGoodOne() = runTest {
+        val s = setup()
+        s.session.acquire(); runCurrent()
+        s.repo.snapshotResult = { unreachable }
+        advanceTimeBy(2_500); runCurrent()
+        advanceTimeBy(2_500); runCurrent()
+        assertEquals(1, s.repo.streamCalls)
+        s.repo.snapshotResult = { HubResult.Ok(oneRoomSnapshot) }
+        advanceTimeBy(2_500); runCurrent()
+        assertEquals(2, s.repo.streamCalls)
+        assertEquals(Connection.Live, s.connected().connection)
+        s.session.release()
+    }
+
+    @Test
+    fun aRefusalIsPolledThroughAndTheStreamTakenOnceTheDelayHasPassed() = runTest {
+        val s = setup(follow = true)
+        s.session.acquire(); runCurrent()
+        lose(s, StreamEnd.Refused(30_000))
+        assertEquals(Connection.Live, s.connected().connection)
+        repeat(11) {
+            advanceTimeBy(2_500); runCurrent()
+        }
+        assertEquals(1, s.repo.streamCalls)
+        advanceTimeBy(2_500); runCurrent()
+        assertEquals(2, s.repo.streamCalls)
+        assertEquals(30_000L, s.repo.streamTimes.last())
+
+        val reads = s.repo.snapshotCalls
+        opened(s)
+        assertEquals(reads + 1, s.repo.snapshotCalls)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(reads + 1, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun aRetryThatIsTurnedDownAgainKeepsTheReadsOneIntervalApart() = runTest {
+        for (again in listOf(StreamEnd.NotOffered, StreamEnd.Refused(30_000))) {
+            val s = setup(follow = true)
+            val start = currentTime
+            s.session.acquire(); runCurrent()
+            lose(s, StreamEnd.Refused(30_000))
+            repeat(12) {
+                advanceTimeBy(2_500); runCurrent()
+            }
+            assertEquals(2, s.repo.streamCalls)
+            lose(s, again)
+            repeat(2) {
+                advanceTimeBy(2_500); runCurrent()
+            }
+            assertEquals((0..14).map { start + it * 2_500L }, s.repo.snapshotTimes, again.toString())
+            assertEquals(2, s.repo.streamCalls)
+            s.session.release()
+        }
     }
 }

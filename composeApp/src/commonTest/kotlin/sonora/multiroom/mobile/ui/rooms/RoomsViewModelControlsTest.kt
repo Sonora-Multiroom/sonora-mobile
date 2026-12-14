@@ -1,5 +1,7 @@
 package sonora.multiroom.mobile.ui.rooms
 
+import sonora.multiroom.mobile.domain.HubChange
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -84,8 +86,9 @@ class RoomsViewModelControlsTest {
     }
 
     /** A view model that has loaded [snapshot] and is polling. */
-    private fun TestScope.live(snapshot: HubSnapshot = snapshot()): Setup {
+    private fun TestScope.live(snapshot: HubSnapshot = snapshot(), follow: Boolean = false): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, now = { currentTime })
         val messages = AppMessages()
         val vm = RoomsViewModel(session, messages)
@@ -93,6 +96,10 @@ class RoomsViewModelControlsTest {
         factory.last.snapshotResult = { HubResult.Ok(snapshot) }
         vm.onVisible()
         runCurrent()
+        if (follow) {
+            factory.last.send(StreamSignal.Opened)
+            runCurrent()
+        }
         return Setup(vm, factory, messages)
     }
 
@@ -317,6 +324,7 @@ class RoomsViewModelControlsTest {
     fun anActionCompletingAfterPollingStoppedStartsNoRefresh() = runViewModelTest {
         val s = live()
         s.vm.onHidden()
+        advanceTimeBy(1_000); runCurrent()
         val before = s.repo.snapshotCalls
         s.repo.actionDelayMs = 100
         s.vm.onCardAction("r1")
@@ -401,5 +409,54 @@ class RoomsViewModelControlsTest {
         assertTrue(puts.isNotEmpty(), "the drag should have sent member volumes")
         assertTrue(puts.all { Regex("/api/v2/outputs/[^/]+/volume").matches(it) }, puts.toString())
         assertTrue(requests.none { Regex("/api/v2/groups/.+/volume").matches(it.second) })
+    }
+
+    // ---- Following the stream: nothing waits for a poll that no longer comes (MOB-010) ------------
+
+    private fun Setup.answers(snapshot: HubSnapshot) {
+        repo.snapshotResult = { HubResult.Ok(snapshot) }
+    }
+
+    private fun Setup.card(key: String) = rooms().cards.firstOrNull { it.key == key }
+
+    @Test
+    fun followingMasterMuteSettlesWithTheReadItAsksFor() = runViewModelTest {
+        val s = live(follow = true)
+        s.answers(snapshot(masterMuted = true))
+        s.vm.onMasterMuteToggle(); runCurrent()
+        assertTrue(s.connected().inFlight.isEmpty())
+        assertTrue(s.rooms().masterMuted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingPauseSettlesWithTheReadItAsksFor() = runViewModelTest {
+        val s = live(follow = true)
+        s.answers(snapshot(officePaused = true))
+        s.vm.onCardAction("r2"); runCurrent()
+        assertTrue(s.connected().inFlight.isEmpty())
+        assertEquals(CardAction.Resume, s.card("r2")?.action)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingStopSettlesWithTheReadItAsksFor() = runViewModelTest {
+        val s = live(follow = true)
+        s.answers(snapshot().let { it.copy(routes = it.routes.filter { r -> r.id != "r1" }) })
+        s.vm.onCardAction("r1"); runCurrent()
+        assertTrue(s.connected().inFlight.isEmpty())
+        assertNull(s.card("r1"))
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun followingAReportDuringADragDoesNotMoveThePill() = runViewModelTest {
+        val s = live(follow = true)
+        s.vm.onVolumeDragStart("r2")
+        s.vm.onVolumeDrag("r2", 80)
+        s.repo.send(StreamSignal.Change(HubChange.RoomUpdated(room("office", "Office", 10))))
+        runCurrent()
+        assertEquals(80, s.connected().volumeOverrides["r2"])
+        s.vm.onHidden()
     }
 }

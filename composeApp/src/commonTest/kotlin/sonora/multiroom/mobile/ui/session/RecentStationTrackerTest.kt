@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui.session
 
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -46,8 +47,9 @@ class RecentStationTrackerTest {
         var playing: List<Playing> = emptyList()
     }
 
-    private fun TestScope.setup(store: InMemoryRadioStore = InMemoryRadioStore(), acquire: Boolean = true): Setup {
+    private fun TestScope.setup(store: InMemoryRadioStore = InMemoryRadioStore(), acquire: Boolean = true, follow: Boolean = false): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, now = { currentTime })
         runCurrent()
         val tracker = RecentStationTracker(backgroundScope, session, store) { base + currentTime }
@@ -252,5 +254,46 @@ class RecentStationTrackerTest {
         s.track(mango, "r1")
         advanceTimeBy(120_000); runCurrent()
         assertEquals(0, s.repo.snapshotCalls)
+    }
+
+    // ---- Following the stream: no poll comes to judge on (MOB-010) --------------------------------
+
+    private fun TestScope.open(s: Setup) {
+        runCurrent()
+        s.repo.send(StreamSignal.Opened)
+        runCurrent()
+    }
+
+    @Test
+    fun followingAPlayingStationBecomesRecentAfterThirtySecondsWithOneRead() = runTest {
+        val s = setup(follow = true)
+        s.playing = listOf(Playing(mango, "r1", RouteStatus.Active, startedAt = base))
+        open(s)
+        s.track(mango, "r1")
+        runCurrent()
+        s.session.requestRefresh(); runCurrent()
+        val reads = s.repo.snapshotCalls
+        advanceTimeBy(29_999); runCurrent()
+        assertEquals(reads, s.repo.snapshotCalls)
+        assertEquals(emptyList(), s.recent())
+        advanceTimeBy(2); runCurrent()
+        assertEquals(reads + 1, s.repo.snapshotCalls)
+        assertEquals(listOf("u1"), s.recent())
+        advanceTimeBy(120_000); runCurrent()
+        assertEquals(reads + 1, s.repo.snapshotCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun followingAPastDueStationThatIsNotPlayingCausesNoMoreReads() = runTest {
+        val store = InMemoryRadioStore()
+        store.savePending(listOf(PendingStation(mango, "r1", base - 70_000, base - 60_000)))
+        val s = setup(store, follow = true)
+        s.playing = listOf(Playing(mango, "r1", RouteStatus.Starting, startedAt = null))
+        open(s)
+        advanceTimeBy(120_000); runCurrent()
+        assertEquals(1, s.repo.snapshotCalls)
+        assertEquals(1, s.tracker.pending.value.size)
+        s.session.release()
     }
 }

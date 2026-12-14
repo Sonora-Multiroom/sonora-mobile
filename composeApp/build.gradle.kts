@@ -125,6 +125,9 @@ openApiGenerate {
     inputSpec.set(rootProject.file("api/openapi.json").toURI().toString())
     outputDir.set(openApiOutput.map { it.asFile.absolutePath })
     packageName.set("sonora.multiroom.mobile.hub.generated")
+    // Leaves out the stream's `oneOf` of messages, which 7.14.0 writes as Kotlin that does not
+    // compile; the app reads each payload with its ordinary model.
+    ignoreFileOverride.set(layout.projectDirectory.file("openapi-generator-ignore").asFile.absolutePath)
     // The FILTER normalizer has no `path:` rule in 7.14.0; every /api/v2 operation carries one of
     // these tags, while v1 (`*-controller`) and TTS operations carry others.
     openapiNormalizer.set(

@@ -1,5 +1,8 @@
 package sonora.multiroom.mobile.ui.session
 
+import kotlinx.coroutines.test.advanceTimeBy
+import sonora.multiroom.mobile.ui.rooms.unreachable
+import sonora.multiroom.mobile.ui.rooms.oneRoomSnapshot
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
@@ -24,7 +27,12 @@ class RadioAvailabilityTest {
     private fun inventory(status: ExtensionStatus, id: String = "radio") =
         ExtensionInventory(true, listOf(Extension(id, id, status, ExtensionConnection.Unknown)))
 
-    private class Setup(val availability: RadioAvailability, val factory: FakeFactory, val store: InMemoryHubAddressStore)
+    private class Setup(
+        val availability: RadioAvailability,
+        val factory: FakeFactory,
+        val store: InMemoryHubAddressStore,
+        val session: HubSession,
+    )
 
     private fun TestScope.setup(): Setup {
         val factory = FakeFactory { currentTime }
@@ -32,7 +40,7 @@ class RadioAvailabilityTest {
         val session = HubSession(store, factory, backgroundScope)
         val availability = RadioAvailability(session, backgroundScope)
         runCurrent()
-        return Setup(availability, factory, store)
+        return Setup(availability, factory, store, session)
     }
 
     private fun Setup.answer(result: HubResult<ExtensionInventory>) {
@@ -136,5 +144,39 @@ class RadioAvailabilityTest {
         s.availability.refresh()
         s.availability.markGone()
         assertEquals(RadioOffer.NotOffered, s.availability.state.value)
+    }
+
+    // ---- After an outage (MOB-010) --------------------------------------------------------------
+
+    private fun TestScope.outageAndBack(s: Setup) {
+        s.factory.last.snapshotResult = { unreachable }
+        advanceTimeBy(2_500); runCurrent()
+        s.factory.last.snapshotResult = { HubResult.Ok(oneRoomSnapshot) }
+        advanceTimeBy(2_500); runCurrent()
+    }
+
+    @Test
+    fun theHubComingBackIsAskedAgainIfItHadBeenAsked() = runTest {
+        val s = setup()
+        s.session.acquire(); runCurrent()
+        s.answer(HubResult.Ok(inventory(ExtensionStatus.Active)))
+        s.availability.refresh()
+        s.answer(HubResult.Ok(inventory(ExtensionStatus.Disabled)))
+        outageAndBack(s)
+        assertEquals(2, s.factory.last.extensionsCalls)
+        assertEquals(RadioOffer.NotOffered, s.availability.state.value)
+        // Once per return, not on every read.
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(2, s.factory.last.extensionsCalls)
+        s.session.release()
+    }
+
+    @Test
+    fun theHubComingBackIsNotAskedWhileNothingIsKnown() = runTest {
+        val s = setup()
+        s.session.acquire(); runCurrent()
+        outageAndBack(s)
+        assertEquals(0, s.factory.last.extensionsCalls)
+        s.session.release()
     }
 }

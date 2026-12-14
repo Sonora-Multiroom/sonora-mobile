@@ -24,14 +24,15 @@ import sonora.multiroom.mobile.ui.session.SettingsNavigator
 import sonora.multiroom.mobile.ui.session.SettingsTab
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -131,7 +132,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             actions.messages.collect { text -> local.update { it.copy(message = text) } }
         }
-        // Extensions piggyback on the session's refreshes while their tab is on screen (research R8).
+        // The hub reports no extension states, so they are read while their tab is on screen.
         viewModelScope.launch {
             combine(visible, navigator.tab) { v, tab -> v && tab == SettingsTab.Extensions }
                 .distinctUntilChanged()
@@ -162,14 +163,20 @@ class SettingsViewModel(
         }
     }
 
-    /** Fetches once now, then after every successful refresh, until cancelled. A failure keeps the last list. */
+    /**
+     * While the hub answers: fetches at once and then every 2.5 s, until cancelled. A failure keeps
+     * the last list.
+     */
     private suspend fun followExtensions() {
-        fun liveSeq(s: SessionState) =
-            (s as? SessionState.Connected)?.takeIf { it.connection == Connection.Live }?.refreshSeq
-        val start = liveSeq(session.state.value)
-        fetchExtensions()
-        session.state.mapNotNull(::liveSeq).distinctUntilChanged().filter { it != start }
-            .collectLatest { fetchExtensions() }
+        session.state
+            .map { (it as? SessionState.Connected)?.connection == Connection.Live }
+            .distinctUntilChanged()
+            .collectLatest { live ->
+                while (live) {
+                    fetchExtensions()
+                    delay(HubSession.POLL_INTERVAL_MILLIS)
+                }
+            }
     }
 
     private suspend fun fetchExtensions() {

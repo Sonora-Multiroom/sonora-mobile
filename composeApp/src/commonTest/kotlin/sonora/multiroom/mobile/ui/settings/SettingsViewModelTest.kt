@@ -1,5 +1,7 @@
 package sonora.multiroom.mobile.ui.settings
 
+import sonora.multiroom.mobile.data.StreamEnd
+import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.domain.Confirmation
@@ -62,8 +64,10 @@ class SettingsViewModelTest {
     private fun TestScope.setup(
         address: HubAddress? = hub,
         navigator: SettingsNavigator = SettingsNavigator(),
+        follow: Boolean = false,
     ): Setup {
         val factory = FakeFactory { currentTime }
+        if (follow) factory.onCreate = { it.followStream() }
         val store = InMemoryHubAddressStore(address)
         val session = HubSession(store, factory, backgroundScope, now = { currentTime })
         val actions = SettingsActions(backgroundScope, session, AppMessages())
@@ -584,17 +588,35 @@ class SettingsViewModelTest {
     private fun Setup.onExtensionsTab() = navigator.select(SettingsTab.Extensions)
 
     @Test
-    fun extensionsAreFetchedOnceWhenTheTabIsShownAndAfterEachRefresh() = runViewModelTest {
-        val s = setup()
+    fun extensionsAreFetchedWhenTheTabIsShownAndThenEvery2500msThoughNothingIsPolled() = runViewModelTest {
+        val s = setup(follow = true)
         s.repo.extensionsResult = { HubResult.Ok(inventory) }
         s.onExtensionsTab()
         s.vm.onVisible(); runCurrent()
+        s.repo.send(StreamSignal.Opened); runCurrent()
         assertEquals(1, s.repo.extensionsCalls)
         assertIs<ExtensionsContent.Rows>(s.state.extensions)
         advanceTimeBy(2500); runCurrent()
         assertEquals(2, s.repo.extensionsCalls)
         advanceTimeBy(2500); runCurrent()
         assertEquals(3, s.repo.extensionsCalls)
+        assertEquals(1, s.repo.snapshotCalls)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun extensionsAreNotFetchedWhileTheHubIsUnreachableAndAtOnceWhenItIsBack() = runViewModelTest {
+        val s = setup(follow = true)
+        s.repo.extensionsResult = { HubResult.Ok(inventory) }
+        s.onExtensionsTab()
+        s.vm.onVisible(); runCurrent()
+        s.repo.send(StreamSignal.Opened); runCurrent()
+        s.repo.send(StreamSignal.Ended(StreamEnd.Silent)); runCurrent()
+        val calls = s.repo.extensionsCalls
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(calls, s.repo.extensionsCalls)
+        s.repo.send(StreamSignal.Opened); runCurrent()
+        assertEquals(calls + 1, s.repo.extensionsCalls)
         s.vm.onHidden()
     }
 

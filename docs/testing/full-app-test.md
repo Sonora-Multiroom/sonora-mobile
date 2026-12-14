@@ -4,7 +4,7 @@ A regression run of the whole app on a real phone against the real hub. Every fe
 `quickstart.md` checks only what that feature added, at the time it shipped. This script checks
 what the app does **today**, across every shipped feature, in one pass.
 
-**Covers**: `0.9.0-alpha` · **Hub API**: 0.1.34 · **Last updated**: 2026-11-16
+**Covers**: `0.10.0-alpha` · **Hub API**: 0.1.38 · **Last updated**: 2026-12-14
 
 Run it when the user asks for a "full app test", before a release, after a hub upgrade, and after
 a dependency update that touches Compose, Ktor or the generated client.
@@ -33,10 +33,12 @@ a dependency update that touches Compose, Ktor or the generated client.
 - Messages ("Playback on … ended", "The hub couldn't play this link") are temporary notices that
   disappear after a few seconds, and a dump takes ~2.5 s. To be sure of seeing one, capture
   `screencap` frames in a loop on the phone and read the frames.
-- Hub requests: the hub logs one "Listing routes" line per app poll, so Loki
-  (`{app="multiroom-core"} |= "Listing routes"`, endpoint in `~/.config/.loki/loki.json`) counts
-  polls for R3. The hub does not log volume changes; for R4 the evidence is the members' ratio
-  (the group volume call would set them equal).
+- Hub requests: the app follows the hub's event stream and reads the state only after connecting
+  and after its own actions, so a quiet app makes no requests. The hub logs one "Listing routes"
+  line per full read (`{app="multiroom-core"} |= "Listing routes"` in Loki, endpoint in
+  `~/.config/.loki/loki.json`); the proxy of the LU section logs every request. The hub does not
+  log volume changes; for R4 the evidence is the members' ratio (the group volume call would set
+  them equal).
 - Checks marked **User** need the user's hands or ears (Wi-Fi cut, listening, TalkBack). Ask the
   user, or mark them `n/a` if they decline.
 - Work through the sections in order: later sections assume the state earlier ones leave. If a
@@ -47,7 +49,8 @@ a dependency update that touches Compose, Ktor or the generated client.
 - Record the results as described in [Report](#report).
 
 Notation: `$HUB` = the hub address, e.g. `http://multiroom.lan:8080`; `curl` calls go to
-`$HUB/api/v2/...`. "Within a refresh" means within ~3 s (polling every 2.5 s).
+`$HUB/api/v2/...`. "Within a refresh" means within ~1 s: the hub sends each change. Against a hub
+or proxy without the event stream it means within ~3 s (polling every 2.5 s).
 
 ## Fixture
 
@@ -98,9 +101,9 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 
 | # | Setup (`curl`) | Do | Expect |
 |---|---|---|---|
-| R1 | `STREAM` on `SOLO`; one room off if the hub has one | Compare Rooms with `GET /routes` and `/outputs` | One card per playing room; group cards list members; Idle section; off rooms "Off", unplugged ones "Not connected"; "N of M rooms in use" right |
+| R1 | `STREAM` on `SOLO`; one room off if the hub has one | Compare Rooms with `GET /routes` and `/outputs` | One card per playback; group cards list members; Idle section; off rooms "Off", unplugged ones "Not connected"; "N of M rooms in use" right |
 | R2 | — | Change a volume and start a route by `curl` | The screen follows within a refresh |
-| R3 | — | Home for 30 s, then back. **User or logs**: hub access log or Loki | No `/api/v2` requests while in the background; immediate refresh on return. `n/a` if neither source is available |
+| R3 | — | Home for 30 s, then back. **User or logs**: hub access log, Loki, or LU5 through the proxy | No `/api/v2` requests while in the background; one read on return. `n/a` if no source is available |
 | R4 | `STREAM` on `GROUP`, members at different volumes (e.g. 4 and 2) | Drag the group pill | Members keep their ratio (`GET /outputs`); no `PUT /groups/{id}/volume` |
 | R5 | `PAUSEABLE` on a room | Pause, then Resume on its card | Card "Paused", then playing; hub `paused` follows |
 | R6 | `STREAM` playing | Card status | "Live stream"; Stop only, no Pause |
@@ -109,7 +112,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | R9 | — | Tap each tab, a card, an idle room's play button, "Play something"; Back from each | Settings, Now Playing, Start Playback with that room selected, Start Playback empty; Back returns to Rooms |
 | R10 | `STREAM` on `GROUP`; then `PUT /outputs/G1/enabled {false}`; `GET /routes` shows `outputs: [G2]` | Rooms | The card lists `G2` only, its pill shows `G2`'s volume; "N of M rooms in use" leaves `G1` out; `G1` under "Off" |
 | R11 | as R10, `G1` and `G2` at volume 1 | Drag the group pill to ~5 % | Only `G2` changes (`GET /outputs`); `G1` keeps 1 |
-| R12 | as R10, then `PUT /outputs/G1/enabled {true}` | Wait one refresh on Rooms, then on Now Playing | Both rooms shown again, in the group's order (not the order they joined), with `G1`'s pill |
+| R12 | as R10, then `PUT /outputs/G1/enabled {true}` | Wait a refresh on Rooms, then on Now Playing | Both rooms shown again, in the group's order (not the order they joined), with `G1`'s pill |
 | R13 | `STREAM` renamed by `PUT /inputs/{id}/display-name` to a name of ~60 characters, on a room; a short-named source on another | Rooms | The long name shows its start, stands still ~1.2–3 s, then scrolls right to left, pauses and repeats (`screencap` frames with timestamps); no "…", edges fade, the text never runs under the Stop button. The short name stands still with no "…" |
 | R14 | as R13 | Watch the long name for a minute; then rename it by `curl` | It never jumps back mid-cycle across refreshes and keeps cycling after three cycles. After the rename it starts again from the beginning of the new name |
 | R15 | as R13, with two long names on two rooms | Rooms | Both scroll and start at different moments. Note whether it looks too busy |
@@ -165,7 +168,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | S16 | `STREAM` on `SOLO` | Open its card → "Change source…" → pick `STREAM2` → Play | "<STREAM> will stop in <SOLO>" and "Play <STREAM2> in <SOLO>" before Play; Now Playing for `STREAM2` within ~3 s; one Back → Rooms, no "Playback on … ended" notice there |
 | S17 | `STREAM` on `GROUP` | Open its card → "Change source…" → pick `STREAM2` → Play | Card `GROUP`; Play starts `STREAM2` on the whole group (`GET /routes`: target `GROUP`); Back → Rooms |
 | S18 | Change source… open on `SOLO` with a source picked; then `PUT /outputs/SOLO/enabled {false}` | Look at the screen; turn `SOLO` back on | Within ~3 s the card dims, "<SOLO> is turned off" shows above Play and Play is disabled; after turning it on Play is enabled again with the same source. Close |
-| S19 | `STREAM` on `SOLO` | Change source… open; `DELETE` the route by `curl` | The "will stop" line goes on the next refresh and no "Playback on … ended" notice appears; Play starts on the idle room; Back → Rooms, still no notice |
+| S19 | `STREAM` on `SOLO` | Change source… open; `DELETE` the route by `curl` | The "will stop" line goes within a refresh and no "Playback on … ended" notice appears; Play starts on the idle room; Back → Rooms, still no notice |
 | S20 | `STREAM` on `SOLO` | Change source… → paste `SLOWLINK` → Play | Existing failure message, screen stays; `SOLO` falls silent (the hub stops first); Close → the old Now Playing leaves with "Playback on <SOLO> ended" on Rooms |
 
 ## RA. Radio stations
@@ -230,12 +233,36 @@ recheck failures by hand. ST17 and ST18 stay manual. When a row below changes, c
 | ST18 | as R10 (`G1` off while `STREAM` plays on `GROUP`) | Settings → Rooms; then Groups → turn `GROUP` off → "Keep playing" | `G1` reads "Off"; the dialog says `STREAM` is playing on `G2` only. Turn `G1` back on |
 | ST19 | `STATION` started by `curl` on a room, then another `STATION`, stopped | Sources tab | "Added from apps" lists the playing station with the stream tile and "Added today HH:mm · removed when it stops"; no kind in words on that row |
 
+## LU. Live updates
+
+The app keeps one event stream open and reads the whole state only after connecting and after its
+own actions. Rows LU4–LU10 need the proxy: run
+`python scripts/hub-proxy.py --hub $HUB --port 8081` on the PC, set the app's hub address to
+`<PC address>:8081`, and type its commands (`pass`, `404`, `503`, `freeze`, `drop`) on its input.
+It logs the time, method, path and status of every request. The PC's firewall must let the phone
+reach port 8081: ask the user before changing it. After the section, type `pass`, set the hub
+address back to `$HUB` and stop the proxy. Keep volumes at 1–3.
+
+| # | Setup (`curl`) | Do | Expect |
+|---|---|---|---|
+| LU1 | Rooms open, a test room and group | Start, pause, resume and stop a route; change a room's volume and a group member's; mute a room; master mute on and off | Each shows on the open screen within ~1 s (time with a `screencap` loop) |
+| LU2 | Settings open, then Start Playback open | Turn a room, a group and a source off and on; add, rename and remove a runtime source | The screen follows each within ~1 s |
+| LU3 | `STREAM` on `SOLO` | `POST /routes` a second source into `SOLO` with `joinMode: "MIX"`; open either card, mute and unmute the room there, go back; then Stop one card, then the other | One card per playback, both for `SOLO`, in the same order before and after each action; `muted` follows on the hub; each Stop ends only its own playback |
+| LU4 | Proxy `pass` | Leave Rooms open and the house quiet for 10 minutes; then move between Rooms, Now Playing, Start Playback and Settings | One open `/api/v2/events` and no other request while quiet (a station started less than 30 s before causes one read). Moving between screens opens no new stream |
+| LU5 | Proxy `pass` | Home; wait 1 minute; change something by `curl`; return | The stream closes within 5 s of leaving (the proxy logs that only when it next writes: watch the phone's connection to port 8081 in `netstat` on the PC) and nothing is requested while away; the current state within 2 s of returning |
+| LU6 | Proxy `pass` | `freeze`; after 15 s `pass` | Banner and disabled controls within 10 s; live data within 6 s of `pass`, with no action on the phone |
+| LU7 | Proxy `pass` | `drop` | A new stream opens; no banner |
+| LU8 | Proxy `404` | `am force-stop`, reopen; change something by `curl`; Stop a playback and change a volume in the app | No message; a read about every 2.5 s; changes show within ~3 s; Stop and volume work |
+| LU9 | Proxy `503`, then `am force-stop` and reopen | Wait 40 s; `pass`; wait 30 s | The app polls and asks for the stream again 30 s after each refusal; after `pass` it takes it and the 2.5 s reads stop |
+| LU10 | Proxy `pass`, `RADIO` or not | Keep the Extensions tab open for 30 s, then another tab | `GET /api/v2/extensions` about every 2.5 s, only while the tab is open |
+| LU11 | a station not under "Recent" | Start it from the app and keep the house quiet for 40 s | It is under "Recent" although nothing else changed on the hub |
+
 ## X. Connection loss
 
 | # | Do | Expect |
 |---|---|---|
-| X1 | **User**: cut the phone's Wi-Fi on Rooms, wait 6 s, restore | "Can't reach the hub · showing last known state", controls disabled; live again within ~6 s of restoring. adb may need re-pairing |
-| X2 | **User**: the same on Now Playing with the move sheet open, on Start Playback with selections, and on Settings | Sheet's Move disabled; selections kept and Play disabled; Settings "Not connected", switches and trash disabled, "Test connection" still answers. All re-enable after restoring |
+| X1 | **User**: cut the phone's Wi-Fi on Rooms, wait 15 s, restore | Within 10 s "Can't reach the hub · showing last known state", controls disabled; live again within ~6 s of restoring. adb may need re-pairing |
+| X2 | **User**: the same (the banner may take up to 10 s) on Now Playing with the move sheet open, on Start Playback with selections, and on Settings | Sheet's Move disabled; selections kept and Play disabled; Settings "Not connected", switches and trash disabled, "Test connection" still answers. All re-enable after restoring |
 | X3 | as R13. **User**: cut the phone's Wi-Fi on Rooms | The card dims and the long name stands still at its start ending in "…"; it scrolls again once the network is back |
 | X4 | `STREAM` on `SOLO`. **User**: open Change source… on it, then cut the phone's Wi-Fi | Stale banner, Play disabled, the card and selection kept; on Now Playing every button, Change source… included, is disabled. All re-enable after restoring |
 | X5 | `RADIO`. **User**: block the hub's internet access (or `n/a`); then cut the phone's Wi-Fi on the radio screen and type a name; then scroll to the end of the list offline | With the hub's internet cut: "The station catalogue isn't answering" with Retry within ~6 s, never "Can't reach the hub"; Retry after restoring loads the list. With the Wi-Fi cut: never the catalogue message, the stale banner, rows kept; after reconnecting the typed name's list (or the next page) loads by itself, once |
