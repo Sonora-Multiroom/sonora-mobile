@@ -119,7 +119,6 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   In `MAIN/AppGraph.kt` create `SharedDrafts` and `AppCommands` and pass them in. In `MAIN/ui/nav/AppNavigation.kt`, pass `key.shareId`. On `ExitApp`, and on system Back when the top is a `StartPlayback` whose `shareId` `exitsOnClose`, call `onExit` (makes T016 pass).
 - [ ] T018 [US1] Write `TEST/ui/session/ShareCoordinatorTest.kt` for a share without a target:
   - `OpenStartPlayback` comes with a draft holding the extracted link and `exitOnClose = coldStart`;
-  - a launcher entry (`fromLauncher`) gives an empty link and the parsed target. This needs the id parsing of T030: write that case in T029;
   - a share sent while `starter.pending != null` waits, and is handled once it clears;
   - a newer waiting share replaces an older waiting one;
   - nothing is sent to the hub.
@@ -154,13 +153,12 @@ repeat it.
   - pending on a busy room → its existing card stays, and the starting card is shown too;
   - `startedRoute` finds the route by `routeId`, or by match before the answer → no starting card;
   - a target missing from the snapshot → `title` = `names.target`;
-  - a pending start whose `address` differs from the snapshot's → not shown.
-
-  Pass the address in, so `build(snapshot, pending, address)` or a filtered `pending`; pick one and document it.
+  - the builder's signature is `build(snapshot, pending)`. It does not check the address: `RoomsViewModel` does that (T024).
 - [ ] T023 [US4] Implement `StartingCard(title, isGroup, what, kind)` and `RoomsContent.Rooms.starting` in `MAIN/domain/RoomsBuilder.kt`. Update every caller (makes T022 pass)
 - [ ] T024 [P] [US4] Extend the Rooms view model tests (`TEST/ui/rooms/RoomsViewModelControlsTest.kt` or a new `RoomsViewModelStartingTest.kt`):
   - the card appears when `starter.pending` is set and leaves when it clears, with the same snapshot instance;
-  - two equal (snapshot, pending) pairs build once.
+  - two equal (snapshot, pending) pairs build once;
+  - a pending start whose `address` is not the session's address shows no card. The view model passes `pending` only when `pending.address == s.address`, and null otherwise.
 - [ ] T025 [US4] In `MAIN/ui/rooms/RoomsViewModel.kt`, take the `PlaybackStarter`, combine `starter.pending` into `state`, and cache the build on (snapshot, pending). Update `roomsViewModel()` in `MAIN/AppGraph.kt` (makes T024 pass)
 - [ ] T026 [P] [US4] Add to `TEST/ui/theme/ContrastTest.kt` the pairs `text`, `textSoft` and the link kind's icon colour `#FF8A5B` on `surfaceSunken` `#121418`, each at least 4.5:1 for text (3:1 for the icon). Add `val surfaceSunken: Color = Color(0xFF121418)` to `MAIN/ui/theme/Tokens.kt` ([research R13](research.md#r13-the-starting-cards-colour-is-a-token))
 - [ ] T027 [US4] Create `MAIN/ui/rooms/StartingCard.kt` from `design/screens/RoomsStarting.dc.html`:
@@ -245,9 +243,9 @@ long-press entry opens Start Playback for it.
 - [ ] T035 [US2] Create `MAIN/domain/DirectShare.kt` with `DirectShareDecision` and `decideDirectShare` (makes T034 pass; until T039 an occupied target still gives StartNow, so do not ship between T035 and T039)
 - [ ] T036 [US2] Extend `TEST/ui/session/ShareCoordinatorTest.kt` for a direct share:
   - with no address (`SessionState.NoAddress`) → Open at once, without waiting 5 s;
-  - otherwise it acquires the session, waits for `awaitFreshSnapshot()` (at most 5 s), then releases;
+  - otherwise it waits for `awaitFreshSnapshot()` (at most 5 s) and **never calls `session.acquire()`**; with no screen holding the session (the app left at once) no read happens, the result is null, and the share opens Start Playback prefilled with nothing started;
   - StartNow → `ShowRooms`, then `ShareUse.record(target)` once, then `starter.run(Link(uri), target, names)`;
-  - `Failed` → `OpenStartPlayback` with a draft holding the link, the target, the message from `startFailureMessage(failure)` and `exitOnClose = false`, with no notice posted;
+  - `Failed` → `OpenStartPlayback` with a draft holding the link, the target, the message from `startFailureMessage(failure)` and `exitOnClose = false`, with no notice posted. In `StartPlaybackViewModelTest`, that draft leaves Play enabled wherever Start Playback would enable it after the same failure (FR-014);
   - `Started` → nothing more;
   - two direct shares in a row → the second runs after the first's pending start clears;
   - an id for another hub → Open with no target.
@@ -302,8 +300,9 @@ long-press entry opens Start Playback for it.
   - a selected and turned-off row draws its switch on and dimmed (alpha 0.5), with "Off · not offered while off";
   - a row not selected and turned off has the switch off and the name muted;
   - toggling calls `setSelected` and changes nothing on the hub (the test checks no hub call);
-  - switches carry content descriptions with the name and state.
-- [ ] T047 [US5] Add `Destination.ShareTargets` (encoded `share-targets`, with an `AppBackStackTest` round trip) and its entry in `MAIN/ui/nav/AppNavigation.kt`. Add `MAIN/ui/settings/PlayFromAppsRow.kt` below `HubRowView` in `MAIN/ui/settings/SettingsScreen.kt`, from `design/screens/SettingsShare.dc.html`: a share icon, "Play from other apps", and "<selectedCount> of <total> rooms and groups offered", opening `ShareTargets`. Add its state to `SettingsViewModel` with a test. Hide the row when there is no hub address
+  - each switch's content description names the room or group and says that it is offered when a link is shared from another app (FR-017), for example "Kitchen, offered when you share a link from another app"; the switch's state is announced by its role;
+  - each row's touch target is at least 44 dp tall.
+- [ ] T047 [US5] Add `Destination.ShareTargets` (encoded `share-targets`, with an `AppBackStackTest` round trip) and its entry in `MAIN/ui/nav/AppNavigation.kt`. Add `MAIN/ui/settings/PlayFromAppsRow.kt` below `HubRowView` in `MAIN/ui/settings/SettingsScreen.kt`, from `design/screens/SettingsShare.dc.html`: a share icon, "Play from other apps", and "<selectedCount> of <total> rooms and groups offered", opening `ShareTargets`, with a touch target of at least 44 dp. Add its state to `SettingsViewModel` with a test. The row is always shown; while there is no snapshot (no address, or nothing read yet) it leaves out the count line (spec Assumptions)
 
 **Checkpoint**: all six stories work; quickstart §2 can run in full.
 
@@ -320,10 +319,11 @@ long-press entry opens Start Playback for it.
   - "Play from other apps" in Settings.
 - [ ] T050 [P] Delete `docs/backlog/share-link-to-room.md` and `docs/backlog/starting-card-after-close.md` and their rows in `docs/backlog/INDEX.md`. Drop or retarget the links to them in `spec.md`. In `docs/backlog/playback-shortcuts.md`, answer Open question 5 with how MOB-011 publishes shortcuts (dynamic, share-target category, launcher entries open Start Playback)
 - [ ] T051 Run `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest :composeApp:allTests :composeApp:check`, read its own exit code, and fix what fails. Run it again after any later code change
-- [ ] T052 (local) Run [quickstart.md](quickstart.md) §2 on the POCO against the real hub, following AGENTS.md "On-device verification". Record the build, device and evidence per row in `specs/011-share-link-to-room/verification.md`. Note how many targets the POCO's share sheet shows, and whether `route.created` arrived before the `/play` answer (proxy log)
+- [ ] T052 (local) Run [quickstart.md](quickstart.md) §2 on the POCO against the real hub, following AGENTS.md "On-device verification". Record the build, device and evidence per row in `specs/011-share-link-to-room/verification.md`. Row 10 runs ten times (SC-003). Note how many targets the POCO's share sheet shows, and whether `route.created` arrived before the `/play` answer (proxy log)
 - [ ] T053 Update `docs/testing/full-app-test.md` for this feature, as its "Keeping this script current" says:
-  - add a section `## SH. Sharing` after `ST`, with rows for quickstart rows 1, 5, 7, 8, 10, 12, 13, 15, 16, 20, 22 and 23;
-  - in `R`, add the "Starting…" card;
+  - add a section `## SH. Sharing` after `ST`, with a row for each of quickstart §2 rows 1, 3, 5–12 and 14–25, and their fixtures (the proxy for row 18, the refused address `http://10.255.255.1/stream.mp3` for 12, 13, 24 and 25);
+  - rows 2 and 4 repeat MOB-003's Start Playback behaviour once the link is in the field: point to the existing `S` rows instead of copying them. Row 13 is the "Starting…" card, so it goes in `R`;
+  - in `R`, add the "Starting…" card (quickstart row 13);
   - in `ST`, add the "Play from other apps" row;
   - in `T`, restore the share selection;
   - set the header to `0.11.0-alpha`, hub API 0.1.38 and the date.

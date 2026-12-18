@@ -50,7 +50,7 @@ link. The user taps where the POCO refuses `input tap`.
 | 7 | Open the share sheet from the browser | Sonora and the turned-on rooms and groups appear, each with the app icon |
 | 8 | Direct share the reference track to the idle test room | Sonora opens on Rooms with a "Starting…" card for that room (dashed, link icon, "Link"); within 5 s it becomes the room's playing card, with no frame showing both or neither (`screencap` loop) |
 | 9 | Direct share to the idle test group | Same, the card names the group |
-| 10 | Start a stream in the test room, then direct share to it | Start Playback with link and room selected and the "will stop" line; the hub unchanged until Play |
+| 10 | Start a stream in the test room, then direct share to it; Close; repeat ten times (SC-003) | Each time Start Playback with link and room selected and the "will stop" line; `/routes` unchanged after all ten |
 | 11 | A group playback covers the test room; direct share to the room. Then a room of the test group plays alone; direct share to the group | Both open Start Playback prefilled |
 | 12 | Direct share `http://10.255.255.1/stream.mp3` to the idle test room | "Starting…" card for about 10 s, then Start Playback with link, room and the refusal message |
 | 13 | In Start Playback choose `http://10.255.255.1/stream.mp3` and the idle room, Play, Close at once | "Starting…" card on Rooms, then the usual notice after ~10 s |

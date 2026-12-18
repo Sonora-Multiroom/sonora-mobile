@@ -66,9 +66,9 @@ shortcuts are republished only while the app reads the hub; one start at a time
 |---|---|---|
 | I. API contract fidelity | PASS | No new call: the hub reads Rooms makes and `POST /api/v2/play` with `uri`, `targetId`, `targetType` (FR-013). Nothing generated is touched. Hub gap already listed (no report before a route plays) |
 | II. Truthful UI | PASS | The card says "Starting…" only while the app's own request is unanswered and gives way to the hub's playback. It has no controls and nothing like progress. Busy uses the hub's routes read after the share. The Settings count says how many are chosen, and the screen says why a chosen room that is off is not offered ([R11](research.md#r11-play-from-other-apps-a-settings-row-and-a-screen)) |
-| III. Shared-first | PASS | All decisions in `commonMain`. `androidApp` holds the intent filter, `shortcuts.xml`, intent parsing and the `ShortcutManagerCompat` publisher behind a `commonMain` interface (FR-023) |
+| III. Shared-first | PASS | All decisions in `commonMain`, the reading of an intent included (`readIncoming`). `androidApp` holds the manifest's intent filter, `shortcuts.xml`, an entry point that only copies the intent's fields, and the `ShortcutManagerCompat` publisher. The publisher is a platform driver behind a `commonMain` interface, as the storage and HTTP engine drivers are (FR-023) |
 | IV. Test-first | PASS | Written test-first in `commonTest`: every function in [data-model.md](data-model.md) (intent reading included), the starter's pending state and owners, `ShareCoordinator`, `ShareTargetSync`, `ShareSelectionStore`, `AppCommands`, `AppBackStack.openShared`, `StartPlaybackViewModel`'s shared draft and pending line, `RoomsViewModel` with a pending start. See "Tests first" below |
-| V. Resilient LAN networking | PASS | The decision waits at most 5 s for a fresh read, then falls back to Start Playback (FR-012). Shortcuts are never cleared for an unreachable hub. No background requests: the share brings the app to the foreground first |
+| V. Resilient LAN networking | PASS | The decision waits at most 5 s for a fresh read, then falls back to Start Playback (FR-012). Shortcuts are never cleared for an unreachable hub. No background requests: the share brings the app to the foreground, and the coordinator never holds the session itself, so leaving the app ends the read ([R8](research.md#r8-the-share-coordinator-decides-navigates-and-reports-use)) |
 | VI. Design and accessibility | PASS | Card, pending line, row and screen are on the canvas and in `design/screens/` (`RoomsStarting`, `StartPlaybackPending`, `SettingsShare`, `ShareTargets`). The card's background is a new token with contrast tests ([R13](research.md#r13-the-starting-cards-colour-is-a-token)). Switches and the row have content descriptions; the card is announced as a status; the pulse stops with animations off |
 | VII. Dependencies | PASS | `androidx.core:core-ktx` declared in `androidApp`, version looked up at the time and added to the catalog. `androidx.sharetarget` deliberately not added ([R2](research.md#r2-direct-share-targets-are-sharing-shortcuts-api-29-and-later-only)) |
 | Workflow: full app test | TASK | `docs/testing/full-app-test.md` updated as the last task, with the rows of [quickstart.md](quickstart.md) §2 |
@@ -148,7 +148,10 @@ docs/testing/full-app-test.md, AGENTS.md, CHANGELOG.md, docs/backlog/ (close the
 - `OpenStartPlayback` dismisses the hub-address sheet and any Settings confirmation first (spec edge
   case).
 - `ShareCoordinator` waits while any start is pending, for every kind of share, and checks
-  `SessionState.NoAddress` before waiting for a snapshot.
+  `SessionState.NoAddress` before waiting for a snapshot. It never calls `session.acquire()`.
+- The "Play from other apps" row is always shown under the Hub row. While the app knows no rooms
+  (no address, or nothing read yet) it leaves out the count line, since there is nothing to count;
+  the screen it opens is then empty. Decided 2026-12-18 during the analysis.
 - `RoomsBuilder.build` gains a parameter: update every caller and `RoomsBuilderTest`.
 - The card's pulse follows the platform's "remove animations" setting, as `MarqueeText` does.
 - `HubSessionTest`'s and `PlaybackStarterTest`'s fakes need the new constructor parameters. Keep

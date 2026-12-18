@@ -1,6 +1,8 @@
 # Data model: MOB-011
 
-App-side types only; the hub's contract does not change. "Key" below is the app's own name for a room
+App-side types only; the hub's contract does not change. The spec's *pending share* is
+`IncomingShare` while it waits for the coordinator, then a `SharedDraft` once it is handed to Start
+Playback. Its *pending start* is `PendingStart`. "Key" below is the app's own name for a room
 or a group, independent of the hub: `room:<id>` or `group:<id>`.
 
 ## Shared text → link (`domain/SharedLink.kt`)
@@ -168,8 +170,9 @@ data class StartingCard(
 )
 ```
 
-- Shown when `pending != null`, `pending.address` is the session's address, and
-  `startedRoute(snapshot, pending)` is null.
+- Shown when `pending != null` and `startedRoute(snapshot, pending)` is null. The builder takes
+  `build(snapshot, pending)`. `RoomsViewModel` passes `pending` only when `pending.address` equals
+  the session's address, and null otherwise.
 - `RoomsViewModel` combines the session with `starter.pending` and caches the build on the pair.
 - Shown with any cards the target already has, first in the "Now playing" list.
 - The rooms it covers leave the Idle list but do not count in `inUse` (design: "2 of 5 rooms in use").
@@ -206,7 +209,7 @@ data class IncomingShare(val text: String, val shortcutId: String?, val coldStar
 data class SharedDraft(val link: String, val target: Target?, val message: String?, val exitOnClose: Boolean)
 sealed interface AppCommand {
     data object ShowRooms : AppCommand
-    data class OpenStartPlayback(val draft: SharedDraft) : AppCommand
+    data class OpenStartPlayback(val shareId: Long) : AppCommand   // the draft waits in SharedDrafts
 }
 ```
 
@@ -219,5 +222,5 @@ delivered once, also when it was sent before `AppNavigation` started collecting.
 `AppBackStack.openShared(d)` replaces a Start Playback on top, or pushes `d`.
 
 A launcher shortcut (R4) arrives as `IncomingShare(text = "", shortcutId, coldStart, fromLauncher =
-true)`. It becomes `OpenStartPlayback(SharedDraft("", target, null, exitOnClose = false))` with
-no decision and no start.
+true)`. Its draft is `SharedDraft("", target, null, exitOnClose = false)`, followed by
+`OpenStartPlayback(shareId)`, with no decision and no start.

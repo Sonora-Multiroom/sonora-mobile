@@ -454,6 +454,9 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
 
 - **Android only.** An iOS Share Extension is a separate item for later. The shared logic is written
   so that it can use it (FR-023).
+- **The "Play from other apps" row is always shown** (decided 2026-12-18, while analysing the
+  tasks). While the app knows no rooms or groups (no hub address, or nothing read yet), the row
+  leaves out its count line, and the screen it opens lists nothing.
 - **Direct-share targets from Android 10 on** (agreed by the user, 2026-12-18). Below Android 10
   they would need a mechanism that Android 12 and later ignore. On Android 8 and 9 the share sheet
   offers *Sonora* only, and User Story 1 works there; the previous app behaved the same.

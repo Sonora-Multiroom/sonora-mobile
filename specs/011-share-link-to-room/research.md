@@ -233,15 +233,25 @@ time. Every share first waits until no start is pending, whether it is a direct 
 *Sonora* or a launcher entry (spec edge case "a share arrives while any start is pending"). A newer
 share replaces one that is still waiting. Then:
 1. `extractSharedLink(text)` (`domain/SharedLink.kt`, FR-002).
-2. No target (a share to *Sonora*) → command `OpenStartPlayback(SharedDraft(link, null, null,
-   exitOnClose = coldStart))`. A launcher entry → `OpenStartPlayback(SharedDraft("", target, …))`.
+2. No target (a share to *Sonora*) → it puts `SharedDraft(link, null, null, exitOnClose =
+   coldStart)` into `SharedDrafts` and sends `OpenStartPlayback(shareId)`. A launcher entry does the
+   same with `SharedDraft("", target, null, exitOnClose = false)`.
 3. A target → if the session has no address, `decideDirectShare(null, …)` at once. Otherwise it
-   holds the session (`acquire`), reads a fresh snapshot (`awaitFreshSnapshot`, at most 5 s) and
-   releases. Then `decideDirectShare(snapshot, key, link)` (`domain/DirectShare.kt`, test-first)
-   returns `StartNow(target, uri, names)` or `OpenStartPlayback(link, target?)`.
+   waits for a fresh snapshot (`awaitFreshSnapshot`, at most 5 s). Then `decideDirectShare(snapshot,
+   key, link)` (`domain/DirectShare.kt`, test-first) returns `StartNow(target, uri, names)` or
+   `OpenStartPlayback(link, target?)`.
 4. `StartNow` → command `ShowRooms`, `ShareUse.record(target)`, then
-   `starter.run(Link(uri), target, names)`. On `Failed` the coordinator sends
-   `OpenStartPlayback(SharedDraft(link, target, message, exitOnClose = false))` (FR-014).
+   `starter.run(Link(uri), target, names)`. On `Failed` the coordinator puts
+   `SharedDraft(link, target, message, exitOnClose = false)` into `SharedDrafts` and sends
+   `OpenStartPlayback(shareId)` (FR-014).
+
+**The coordinator never holds the session** (`acquire`). A share brings the activity to the
+foreground, and its visible screen holds the session as every screen does; that screen's connect
+and the coordinator's `requestRefresh()` give the fresh read. If the user leaves the app before the
+read, the screen releases the session, nothing is read, `awaitFreshSnapshot` gives null after 5 s,
+and the share opens Start Playback prefilled without starting anything. So a share never keeps a
+connection in the background (Principle V). The pending start itself continues there, as every
+start does since MOB-003 (spec edge case "the app goes to the background with a start pending").
 
 Navigation commands go through a buffered `Channel` in the graph (`AppCommands`), exposed with
 `receiveAsFlow()`. Each command is delivered once and waits for a collector. A cold-start share is
