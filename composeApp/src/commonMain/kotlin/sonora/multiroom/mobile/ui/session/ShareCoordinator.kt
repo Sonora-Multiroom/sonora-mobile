@@ -111,10 +111,11 @@ class ShareCoordinator(
 
     /**
      * Start Playback says why it did not start, while a screen is there to show it. Otherwise only
-     * the notice is left, so that an old refusal does not open Start Playback the next time.
+     * the notice is left, so that an old refusal does not open Start Playback the next time. It is
+     * also the notice alone when a newer share waits: that one would cover Start Playback at once.
      */
     private fun failed(share: IncomingShare, link: SharedLink, target: Target, message: String) {
-        if (session.isHeld) {
+        if (session.isHeld && waiting.value == null) {
             open(SharedDraft(link.text, target, message, exitOnClose = share.coldStart))
         } else {
             messages.post(message)

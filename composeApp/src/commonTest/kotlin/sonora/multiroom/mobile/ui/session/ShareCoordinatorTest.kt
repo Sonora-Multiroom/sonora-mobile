@@ -287,6 +287,21 @@ class ShareCoordinatorTest {
     }
 
     @Test
+    fun aFailureWithAnotherShareWaitingBecomesTheNoticeOnly() = runTest {
+        val s = held()
+        s.repo.startDelayMs = 100
+        s.repo.startResult = { HubResult.Err(HubError.Unexpected) }
+        s.coordinator.receive(direct()); runCurrent()
+        s.coordinator.receive(share("https://x.org/second")); runCurrent()
+        advanceTimeBy(101); runCurrent()
+        // Start Playback for the first would be covered at once, and its message with it.
+        assertEquals(listOf(startFailureMessage(StartFailure.Other)), s.posted)
+        assertEquals(1, s.commands.filterIsInstance<AppCommand.OpenStartPlayback>().size)
+        assertEquals("https://x.org/second", s.draft().link)
+        s.session.release()
+    }
+
+    @Test
     fun aStartDroppedByAnAddressChangeSaysNothing() = runTest {
         val s = held()
         s.repo.startDelayMs = 100
