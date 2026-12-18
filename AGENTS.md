@@ -181,11 +181,13 @@ Record the build (CI build number and commit), the device and each row's evidenc
   [docs/hub-api-history.md](docs/hub-api-history.md). Add an entry there when the contract is
   refreshed; keep only present-tense rules in this file.
 - The app never sends a `joinMode` or a `chime` on a start.
-- A refusal answers 409 with `ErrorResponse.reason`. The app maps `OUTPUT_DISABLED`,
-  `GROUP_DISABLED`, `INPUT_DISABLED` and `ALL_MEMBERS_DISABLED` ("<room> is turned off" and so on,
-  then a refresh), `ROUTE_LIMIT_REACHED` and `INPUT_ALREADY_ON_OUTPUT`, and retries a move refused
-  as `ROUTE_CHANGING_OUTPUTS` once after 1 s (it clears by itself while a room rejoins a group
-  route). An unknown reason is a generic conflict.
+- A refusal answers 409 with `ErrorResponse.reason`, and a link the hub cannot resolve 422 with
+  one. The app has a message of its own for each reason a start or a move can get (the constants in
+  `RefusalReason`, the copy in `ui/Messages.kt`); the "turned off" ones also refresh, as do
+  `STOPPED_BY_COMMAND` and `ROUTE_ENDED` on a start. It retries only a move refused as
+  `ROUTE_CHANGING_OUTPUTS`, once after 1 s (it clears by itself while a room rejoins a group route).
+  An unknown reason gets the generic message, never the hub's `detail`. A station keeps "Couldn't
+  start <station>" for the link reasons.
 - Generate a Kotlin multiplatform client (Ktor + kotlinx.serialization) from it at build time,
   e.g. OpenAPI Generator `kotlin` with `library=multiplatform`. Do not commit generated code. Wrap
   it behind a small hand-written repository interface so screens never touch generated types.

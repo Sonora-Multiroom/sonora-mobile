@@ -6,6 +6,19 @@ User-facing changes to the Sonora Multiroom mobile app, one entry per feature. T
 the feature's spec folder and pull request. Repository-only changes (documentation, CI, tooling)
 are listed under "Development" when they affect contributors.
 
+## [0.10.1-alpha] - Unreleased
+
+The app says why the hub refused a start or a move ([spec](specs/tiny/play-failure-reason.md),
+pull request to follow).
+
+### Changed
+
+- A link that cannot be played says why: it is incomplete, of a kind the hub can't play, private or
+  blocked, or the service is failing and it is worth trying later (hubs from API 0.1.36).
+- A start or a move the hub refuses says what happened, for example that a newer command stopped it
+  or that the hub can't play to the room (API 0.1.37).
+- A move to a room that is full, or that already plays the source, says so.
+
 ## [0.10.0-alpha] - Unreleased
 
 The app follows the hub's changes as they happen ([spec](specs/010-hub-event-stream/),

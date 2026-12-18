@@ -62,8 +62,10 @@ fun actionErrorMessage(
         // A 404 cannot tell a vanished playback from a vanished destination: general text.
         is UserAction.Move -> {
             val off = turnedOff(error, action.destination, targetName, roomName)
+            val refused = moveRefusal(error, targetName, action.destination, roomName)
             when {
                 off != null -> turnedOffMessage(off)
+                refused != null -> startFailureMessage(refused)
                 // Only after the one quiet retry: a room is still rejoining the playback.
                 error is HubError.Rejected && error.reason == RefusalReason.ROUTE_CHANGING_OUTPUTS ->
                     "Couldn't move $targetName to ${action.destination}. Try again in a moment."
@@ -117,7 +119,7 @@ fun turnedOffMessage(t: TurnedOff): String = when (t) {
 /** Why starting playback failed (research R6); the copy is in [startFailureMessage]. */
 sealed interface StartFailure {
     /** The lists on screen are out of date: the caller asks the hub for a fresh snapshot. */
-    val needsRefresh: Boolean get() = this is TurnedOff
+    val needsRefresh: Boolean get() = this is TurnedOff || this is StoppedByCommand || this is RouteEnded
 
     data class TurnedOff(val what: sonora.multiroom.mobile.ui.TurnedOff) : StartFailure
     data class RoomFull(val room: String) : StartFailure
@@ -131,9 +133,58 @@ sealed interface StartFailure {
 
     /** A station could not be started; the hub gave no reason worth showing (MOB-009). */
     data class StationFailed(val name: String) : StartFailure
+
+    /** The hub could not resolve a link and said why (HUB-042, HUB-044). */
+    data class LinkRefused(val why: LinkRefusal) : StartFailure
+
+    // Refusals a move shares with a start. [source] is null for a link, which has no name yet.
+    data class OutputUnreachable(val room: String) : StartFailure
+    data class StoppedByCommand(val source: String?) : StartFailure
+    data class RouteEnded(val source: String?) : StartFailure
+    data class RouteNotLive(val source: String?) : StartFailure
+    data class SourceUnplayable(val source: String?) : StartFailure
 }
 
+/** What the hub found wrong with a link; the copy is in [startFailureMessage]. */
+enum class LinkRefusal { Incomplete, Unsupported, Private, Blocked, Unreachable, AuthFailed, BadAnswer }
+
 enum class StartKind { Source, Link, Station }
+
+private fun linkRefusal(reason: String?): LinkRefusal? = when (reason) {
+    RefusalReason.INVALID_INPUT -> LinkRefusal.Incomplete
+    RefusalReason.UNSUPPORTED_RESOURCE -> LinkRefusal.Unsupported
+    RefusalReason.PRIVATE_RESOURCE -> LinkRefusal.Private
+    RefusalReason.BLOCKED_RESOURCE -> LinkRefusal.Blocked
+    RefusalReason.UPSTREAM_UNAVAILABLE -> LinkRefusal.Unreachable
+    RefusalReason.UPSTREAM_AUTH_FAILED -> LinkRefusal.AuthFailed
+    RefusalReason.UPSTREAM_PROTOCOL_ERROR -> LinkRefusal.BadAnswer
+    else -> null
+}
+
+/** The refusals that read the same for a start and a move (HUB-044). */
+private fun sharedRefusal(reason: String?, source: String?, room: String): StartFailure? = when (reason) {
+    RefusalReason.OUTPUT_UNREACHABLE -> StartFailure.OutputUnreachable(room)
+    RefusalReason.STOPPED_BY_COMMAND -> StartFailure.StoppedByCommand(source)
+    RefusalReason.ROUTE_ENDED -> StartFailure.RouteEnded(source)
+    RefusalReason.ROUTE_NOT_LIVE -> StartFailure.RouteNotLive(source)
+    RefusalReason.INPUT_UNPLAYABLE -> StartFailure.SourceUnplayable(source)
+    else -> null
+}
+
+private fun moveRefusal(
+    error: HubError,
+    source: String,
+    destination: String,
+    roomName: (outputId: String) -> String?,
+): StartFailure? {
+    if (error !is HubError.Rejected) return null
+    val room = error.outputId?.let(roomName) ?: destination
+    return when (error.reason) {
+        RefusalReason.ROUTE_LIMIT_REACHED -> StartFailure.RoomFull(room)
+        RefusalReason.INPUT_ALREADY_ON_OUTPUT -> StartFailure.AlreadyThere(source, room)
+        else -> sharedRefusal(error.reason, source, room)
+    }
+}
 
 /**
  * Maps a hub answer to a [StartFailure]. A `reason` decides whatever the status (the contract does
@@ -154,19 +205,23 @@ fun startFailure(
         val room = error.outputId?.let(roomName) ?: names.target
         val source = names.source
         val off = turnedOff(error, names.target, source, roomName)
+        val refused = sharedRefusal(error.reason, source, room)
         when {
             error.reason == RefusalReason.ROUTE_LIMIT_REACHED -> StartFailure.RoomFull(room)
             error.reason == RefusalReason.INPUT_ALREADY_ON_OUTPUT ->
                 if (kind == StartKind.Source && source != null) StartFailure.AlreadyThere(source, room) else StartFailure.Other
             off != null -> StartFailure.TurnedOff(off)
+            refused != null -> refused
             error.status == 404 ->
                 StartFailure.NoLongerOnHub(if (kind == StartKind.Source) source ?: names.target else names.target)
-            kind == StartKind.Link -> when (error.status) {
-                400, 422 -> StartFailure.LinkUnusable
-                502 -> StartFailure.LinkUnreachable
-                503 -> StartFailure.ServiceDown
-                else -> StartFailure.Other
-            }
+            // A hub without reasons still says something through the status.
+            kind == StartKind.Link -> linkRefusal(error.reason)?.let { StartFailure.LinkRefused(it) }
+                ?: when (error.status) {
+                    400, 422 -> StartFailure.LinkUnusable
+                    502 -> StartFailure.LinkUnreachable
+                    503 -> StartFailure.ServiceDown
+                    else -> StartFailure.Other
+                }
             kind == StartKind.Station -> StartFailure.StationFailed(names.source ?: names.target)
             else -> StartFailure.Other
         }
@@ -184,6 +239,25 @@ fun startFailureMessage(failure: StartFailure): String = when (failure) {
     StartFailure.HubUnreachable -> "Couldn't reach the hub"
     StartFailure.Other -> "Couldn't start playback"
     is StartFailure.StationFailed -> "Couldn't start ${failure.name}"
+    is StartFailure.LinkRefused -> linkRefusalMessage(failure.why)
+    is StartFailure.OutputUnreachable -> "The hub can't play to ${failure.room}. Its setup needs fixing."
+    is StartFailure.StoppedByCommand -> "${failure.source ?: UNNAMED} was stopped by a newer command"
+    is StartFailure.RouteEnded -> "${failure.source ?: UNNAMED} ended before the request was done"
+    is StartFailure.RouteNotLive -> "${failure.source ?: UNNAMED} is still starting. Try again once it plays."
+    is StartFailure.SourceUnplayable -> "The hub can't play ${failure.source ?: "this"} right now"
+}
+
+/** Stands for a source that has no name. */
+private const val UNNAMED = "Playback"
+
+private fun linkRefusalMessage(why: LinkRefusal): String = when (why) {
+    LinkRefusal.Incomplete -> "That link isn't complete. Check it and try again."
+    LinkRefusal.Unsupported -> "The hub can't play this kind of link"
+    LinkRefusal.Private -> "That link is private"
+    LinkRefusal.Blocked -> "The service doesn't allow this link to play here"
+    LinkRefusal.Unreachable -> "Couldn't reach that service. Try again later."
+    LinkRefusal.AuthFailed -> "The service turned the hub away. Try again later."
+    LinkRefusal.BadAnswer -> "The hub couldn't understand that service. Try again later."
 }
 
 /** What the user was doing in Settings when a request failed. */
