@@ -24,8 +24,8 @@ do it.
 
 ## Phase 1: Setup
 
-- [ ] T001 In `gradle.properties` set `sonora.versionName=0.11.0-alpha` and `sonora.versionCode=11`, and commit that alone (AGENTS.md "Bump the app version first")
-- [ ] T002 Look up the current stable `androidx.core:core-ktx`. Add it to `gradle/libs.versions.toml` (`androidx-core-ktx`, version `androidx-core`) and as `implementation(libs.androidx.core.ktx)` in `androidApp/build.gradle.kts`. It is already on the classpath transitively; check with `./gradlew :androidApp:dependencies --configuration releaseRuntimeClasspath` that the declared version does not lower it ([research R12](research.md#r12-dependencies)). Run `./gradlew :androidApp:assembleDebug`
+- [X] T001 In `gradle.properties` set `sonora.versionName=0.11.0-alpha` and `sonora.versionCode=11`, and commit that alone (AGENTS.md "Bump the app version first")
+- [X] T002 Look up the current stable `androidx.core:core-ktx`. Add it to `gradle/libs.versions.toml` (`androidx-core-ktx`, version `androidx-core`) and as `implementation(libs.androidx.core.ktx)` in `androidApp/build.gradle.kts`. It is already on the classpath transitively; check with `./gradlew :androidApp:dependencies --configuration releaseRuntimeClasspath` that the declared version does not lower it ([research R12](research.md#r12-dependencies)). Run `./gradlew :androidApp:assembleDebug`
 
 ## Phase 2: Foundational (blocks US1, US2 and US4)
 
