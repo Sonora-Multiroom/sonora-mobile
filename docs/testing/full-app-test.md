@@ -4,7 +4,7 @@ A regression run of the whole app on a real phone against the real hub. Every fe
 `quickstart.md` checks only what that feature added, at the time it shipped. This script checks
 what the app does **today**, across every shipped feature, in one pass.
 
-**Covers**: `0.10.1-alpha` · **Hub API**: 0.1.38 · **Last updated**: 2026-12-15
+**Covers**: `0.11.0-alpha` · **Hub API**: 0.1.38 · **Last updated**: 2026-12-18
 
 Run it when the user asks for a "full app test", before a release, after a hub upgrade, and after
 a dependency update that touches Compose, Ktor or the generated client.
@@ -59,8 +59,8 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 
 | Role | Needs | Used by |
 |---|---|---|
-| `GROUP` | a group of two rooms, `G1` and `G2` | R4, R10–R12, N5–N7, N12–N14, N19, S5, S14, S17, ST6–ST7, ST18 |
-| `SOLO` | a room in no group, or in a group other than `GROUP` | R1, N7, N20, ST5 |
+| `GROUP` | a group of two rooms, `G1` and `G2` | R4, R10–R12, N5–N7, N12–N14, N19, S5, S14, S17, ST6–ST7, ST18, SH7, SH9, SH13, SH14 |
+| `SOLO` | a room in no group, or in a group other than `GROUP` | R1, N7, N20, ST5, R19, ST20, SH |
 | `STREAM` | a known-good `http(s)` stream (KissFM) | most rows |
 | `STREAM2` | a second known-good stream (KissFM 2.0 Deep) | S4, N7, N20 |
 | `LONGNAME` | `STREAM` and `STREAM2` renamed to long names with `PUT /inputs/{id}/display-name` (at most 64 characters; ASCII only from Git Bash, body from a file, see AGENTS.md). Needs a phone-width screen: on a tablet these names fit one line | R13–R17, N16, X3 |
@@ -69,7 +69,8 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | `LINK` | `soundcloud.com/forss/flickermood` (plays ~3 min, then the hub removes it) | S7, ST11–ST12 |
 | `RADIO` | the `radio` extension `ACTIVE` (`curl $HUB/api/v2/extensions`) and the hub able to reach the internet. Without it mark the RA rows `n/a` except RA14 | RA1–RA19, R18, N21, ST19, X5 |
 | `STATION` | a well-voted MP3 station that starts reliably (MANGORADIO started in 2.4 s on 2026-11-16; if it does not start take another and write which in the report), with its `uuid` from `curl "$HUB/api/radio/stations?name=<name>&limit=5"`; and a second one, `STATION2`, with a long name (`curl "$HUB/api/radio/stations?name=radio&limit=50&order=votes"`, take the longest) | RA3–RA11, RA17, RA18, R18, N21 |
-| `SLOWLINK` | `http://10.255.255.1/stream.mp3` (refused after ~10 s) | S8, S12 |
+| `SLOWLINK` | `http://10.255.255.1/stream.mp3` (refused after ~10 s) | S8, S12, R19, SH10, SH11, SH19, SH20 |
+| `SHARE` | `Flickermood by Forss https://soundcloud.com/forss/flickermood`, sent as another app sends it (see the SH section). The SH rows other than SH1–SH4 need Android 10 or later; below it mark them `n/a` | SH1–SH20 |
 
 ## P. Preflight
 
@@ -119,6 +120,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | R16 | as R13 | Pull the notification shade over Rooms and close it; Home and reopen | Stands still while the shade is down, then scrolls again from its beginning; no error or jump after reopening. Do not capture the shade (it shows private notifications): `dumpsys window \| grep mCurrentFocus` names `NotificationShade` while it is down, and a frame taken ~0.5 s after closing shows the name at its start |
 | R17 | as R13; save `settings get global animator_duration_scale` first | `settings put global animator_duration_scale 0`, then restore it | Names stand still ending in "…" (Rooms: one line); after restoring, scrolling resumes without reopening the app |
 | R18 | `STATION` started by `curl -X POST $HUB/api/v2/play -d '{"uri":"radiobrowser://<uuid>","targetId":"SOLO","targetType":"SINGLE_OUTPUT"}'` | Rooms | The card shows the station's name, "Radio · Live stream" and the stream tile; Stop only. On a group the status reads "<rooms> · Live stream" |
+| R19 | `SOLO` idle | Play something → paste `SLOWLINK` → `SOLO` → Play, Close at once | A dashed "Starting…" card for `SOLO` ("Link", link icon) is first under "Now playing"; after ~10 s it goes and the usual notice shows. A start that succeeds turns the card into the room's playing card with no frame showing both or neither |
 
 ## N. Now Playing and Move to room
 
@@ -160,7 +162,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | S8 | — | Paste `https://example.com/` → Play; then `SLOWLINK` | Screen stays, link and target kept, a plain message each time: the one for the hub's reason, never the reason code or the hub's own text. To see the reason, `curl -X POST $HUB/api/v2/play` with the same link and an **idle** room as `targetId` (`targetType` `SINGLE_OUTPUT`): a refused start still stops what plays there |
 | S9 | — | Type `hello world`, leave the field | No message while typing; then "Enter a web address (https://…)"; Play disabled |
 | S10 | `G1` off | Select `GROUP` | "Won't play in <G1> (turned off)"; turn `G1` back on |
-| S11 | — | Play on `LINK`, Close at once | Rooms; the playback appears, or a failure message shows there |
+| S11 | — | Play on `LINK`, Close at once | Rooms with a "Starting…" card, which becomes the playback's card, or a failure message shows there |
 | S12 | — | Play on `SLOWLINK`, Close at once | Rooms; ~10 s later the failure message shows on Rooms |
 | S13 | Start Playback open with an idle room `R` selected; then `PUT /outputs/R/enabled {false}` | Play `STREAM` | "<R> is turned off"; `R` shows as off right after. Turn `R` back on |
 | S14 | Start Playback open on `GROUP`; then `PUT /groups/GROUP/enabled {false}`. Then the same with the group on and both members off | Play | "<GROUP> is turned off"; afterwards `GROUP` is off in the list. With both members off: "All rooms in <GROUP> are turned off". Turn everything back on |
@@ -233,6 +235,50 @@ recheck failures by hand. ST17 and ST18 stay manual. When a row below changes, c
 | ST17 | **User**: TalkBack on | A switch row, the tabs, the hub row, a trash button, a dialog | Each read once, with its state; no name read twice |
 | ST18 | as R10 (`G1` off while `STREAM` plays on `GROUP`) | Settings → Rooms; then Groups → turn `GROUP` off → "Keep playing" | `G1` reads "Off"; the dialog says `STREAM` is playing on `G2` only. Turn `G1` back on |
 | ST19 | `STATION` started by `curl` on a room, then another `STATION`, stopped | Sources tab | "Added from apps" lists the playing station with the stream tile and "Added today HH:mm · removed when it stops"; no kind in words on that row |
+| ST20 | — | Look under the Hub row; tap "Play from other apps"; turn one room off and on; Back | The row reads "<n> of <m> rooms and groups offered"; the screen explains the share sheet, lists rooms, then groups with their members, each with a switch; the count follows; nothing changes on the hub. A switch that is on for a turned-off room is dimmed with "Off · not offered while off" |
+
+## SH. Sharing
+
+Links shared from another app. A direct share starts playback on the real hub: agree the test room
+and group with the user first, and ask before a step that starts on a busy room.
+
+The SoundCloud and YouTube apps may not be installed, so send a share as they do:
+
+```bash
+# To Sonora itself:
+adb shell am start -a android.intent.action.SEND -t text/plain \
+  --es android.intent.extra.TEXT "'Flickermood by Forss https://soundcloud.com/forss/flickermood'" \
+  -n sonora.multiroom.mobile/.android.MainActivity
+# A direct share also needs --es android.intent.extra.shortcut.ID "'<id>'" (the inner quotes keep
+# the id one argument on the phone's shell); read the ids with
+adb shell dumpsys shortcut | grep -A3 sonora.multiroom.mobile
+```
+
+Check the real share sheet (SH5, SH7) with the phone's own browser: Share on a SoundCloud page
+link. Where the phone refuses `input tap`, the user taps.
+
+| # | Setup (`curl`) | Do | Expect |
+|---|---|---|---|
+| SH1 | app closed | Share `SHARE` to Sonora | Start Playback with only the link in the field, no source and no target. S2–S7 cover playing from here |
+| SH2 | — | Share `…see https://youtu.be/abc).` to Sonora; then plain words | The field holds `https://youtu.be/abc`; then the words, with "Enter a web address (https://…)" |
+| SH3 | app closed | SH1 again, then Close | Back in the app that shared (from adb: the launcher or the app before) |
+| SH4 | Sonora open on Settings | Share to Sonora | Start Playback on top; Close returns to Settings |
+| SH5 | — | Open the share sheet from the browser | Sonora and the turned-on rooms and groups appear, each with the app icon. Note how many the phone shows |
+| SH6 | no Sonora task (Back out, remove from Recents); `SOLO` idle | Direct share `SHARE` to `SOLO` | Sonora opens on Rooms with a "Starting…" card for `SOLO`; within 5 s it becomes the room's playing card, with no frame showing both or neither (`screencap` loop) |
+| SH7 | `GROUP` idle | Direct share to `GROUP` | The same, the card naming the group |
+| SH8 | `STREAM` on `SOLO` | Direct share to `SOLO`, then Close; ten times | Each time Start Playback with the link and `SOLO` selected and the "will stop" line; `GET /routes` unchanged after all ten |
+| SH9 | `STREAM` on `GROUP`; then `STREAM` on `G1` alone | Direct share to `G1`; then to `GROUP` | Both open Start Playback filled in; nothing starts |
+| SH10 | `SOLO` idle | Direct share `SLOWLINK` to `SOLO` | "Starting…" card for ~10 s, then Start Playback with the link, the room and the refusal message |
+| SH11 | R19 running | Open Start Playback again | "Starting link in <room>…" with link and room locked; Play disabled |
+| SH12 | — | "Play from other apps": leave on only `SOLO` and `GROUP` | The row shows "2 of <m> rooms and groups offered"; the share sheet offers only those two. Restart the app: the choice is kept. Turn everything back on: all offered again |
+| SH13 | — | Settings → Rooms: turn `SOLO` off, then on; then the same for `GROUP` on the Groups tab | It leaves the share sheet and comes back with its name; on "Play from other apps" its switch stays on, dimmed, and the count does not change; no other target moves |
+| SH14 | `SOLO` and `GROUP` idle | Direct share to `SOLO`, then at once to `GROUP` | The second waits until the first start has finished; never two starts at once |
+| SH15 | — | Long-press the Sonora icon on the launcher, tap `SOLO` | Start Playback with `SOLO` selected and an empty link |
+| SH16 | after SH6 (the share was the task's first intent); stop the route | Back until Sonora closes, open from Recents. Again after `am kill sonora.multiroom.mobile` with Sonora in the background | Rooms; nothing starts again (`GET /routes` shows no new route) |
+| SH17 | — | SH1, then rotate the phone on Start Playback | The link stays in the field; the screen does not reset |
+| SH18 | proxy of the LU section in `pass`, set as the hub address; open Sonora so it publishes the targets (the ids now carry the proxy's address); then close it | `freeze`, direct share to `SOLO`; afterwards `pass`, restore the hub address, stop the proxy | Nothing starts; after ~5 s Start Playback filled in with the link and `SOLO`, showing the hub as unreachable (it may first show the last state until the session notices: record what is seen); the share sheet still lists the targets |
+| SH19 | Start Playback open; `SOLO` idle | Direct share `SLOWLINK` to `SOLO` from the browser | Rooms with the card; after ~10 s Start Playback with that link, the room and the refusal. No stale "Starting…" line on the earlier screen and no notice |
+| SH20 | `SOLO` idle | Direct share `SLOWLINK`; Home as soon as the card appears; return after 15 s | Rooms with the usual failure notice, not a Start Playback; no start was repeated |
 
 ## LU. Live updates
 
@@ -274,7 +320,9 @@ Never stop the hub for these checks unless the user offers to: it stops every pl
 
 1. Stop every route the run started (`DELETE /routes/{id}`), **before** touching volumes. Restore
    renamed inputs with `PUT /inputs/{id}/display-name` `{"displayName": null}`.
-2. Restore every output's volume and mute, master mute, and every output, group and input's on/off
+2. Turn every switch on "Play from other apps" back to how the run found it (note it before
+   SH12), and check the hub address is `$HUB` again after SH18. Restore every output's volume and
+   mute, master mute, and every output, group and input's on/off
    to the P4 snapshot. Diff a fresh snapshot against it; only runtime inputs the hub has since
    removed may differ.
 3. Restore the screen timeout and the Do Not Disturb mode (`zen_mode` from P3; 0 =
