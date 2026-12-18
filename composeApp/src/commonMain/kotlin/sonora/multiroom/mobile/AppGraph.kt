@@ -25,6 +25,8 @@ import sonora.multiroom.mobile.ui.session.StationPicker
 import sonora.multiroom.mobile.ui.session.SettingsActions
 import sonora.multiroom.mobile.ui.session.SettingsNavigator
 import sonora.multiroom.mobile.ui.session.ShareCoordinator
+import sonora.multiroom.mobile.ui.session.ShareTargetPublisher
+import sonora.multiroom.mobile.ui.session.ShareTargetSync
 import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.startplayback.StartPlaybackViewModel
 import sonora.multiroom.mobile.ui.settings.SettingsViewModel
@@ -41,17 +43,27 @@ class AppGraph(
     val radioStore: RadioStore,
     clientIdStore: ClientIdStore,
     val repositoryFactory: HubRepositoryFactory = KtorHubRepositoryFactory(createHubHttpClient(httpEngine().create())),
+    /** The platform's direct-share targets; null where there are none (MOB-011). */
+    publisher: ShareTargetPublisher? = null,
 ) {
     /**
      * Production wiring: the platform only supplies where the two preferences files live.
      * [clientIdPath] must be a file that backups leave out.
      */
-    constructor(dataStorePath: String, clientIdPath: String) :
-        this(createPreferencesDataStore(dataStorePath), createPreferencesDataStore(clientIdPath))
+    constructor(dataStorePath: String, clientIdPath: String, publisher: ShareTargetPublisher? = null) :
+        this(createPreferencesDataStore(dataStorePath), createPreferencesDataStore(clientIdPath), publisher)
 
     // One DataStore for the one preferences file, shared by both stores.
-    private constructor(dataStore: DataStore<Preferences>, clientIds: DataStore<Preferences>) :
-        this(DataStoreHubAddressStore(dataStore), DataStoreRadioStore(dataStore), DataStoreClientIdStore(clientIds))
+    private constructor(
+        dataStore: DataStore<Preferences>,
+        clientIds: DataStore<Preferences>,
+        publisher: ShareTargetPublisher?,
+    ) : this(
+        DataStoreHubAddressStore(dataStore),
+        DataStoreRadioStore(dataStore),
+        DataStoreClientIdStore(clientIds),
+        publisher = publisher,
+    )
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -87,6 +99,11 @@ class AppGraph(
 
     /** Takes every share and launcher entry the platform receives. */
     val shareCoordinator = ShareCoordinator(appScope, session, starter, sharedDrafts, commands)
+
+    init {
+        // Follows the session in the app's scope; nothing else needs to hold on to it.
+        publisher?.let { ShareTargetSync(appScope, session, it) }
+    }
 
     fun settingsViewModel() = SettingsViewModel(session, addressStore, settingsNavigator, settingsActions, repositoryFactory)
 

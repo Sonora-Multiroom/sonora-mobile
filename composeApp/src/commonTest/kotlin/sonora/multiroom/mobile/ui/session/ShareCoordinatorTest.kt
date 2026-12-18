@@ -6,6 +6,9 @@ import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.IncomingShare
 import sonora.multiroom.mobile.domain.Room
+import sonora.multiroom.mobile.domain.ShareTargetKey
+import sonora.multiroom.mobile.domain.hubKeyOf
+import sonora.multiroom.mobile.domain.shareTargetId
 import sonora.multiroom.mobile.domain.StartNames
 import sonora.multiroom.mobile.domain.StartOrigin
 import sonora.multiroom.mobile.domain.StartWhat
@@ -133,5 +136,43 @@ class ShareCoordinatorTest {
         s.store.stored.tryEmit(address); runCurrent()
         assertEquals(1, s.commands.size)
         assertEquals("https://x.org/new", s.draft().link)
+    }
+
+    // ---- A launcher entry ------------------------------------------------------------------------
+
+    private fun launcher(id: String, cold: Boolean = true) =
+        IncomingShare("", id, coldStart = cold, fromLauncher = true)
+
+    private val bedroomId get() = shareTargetId(hubKeyOf(address), ShareTargetKey(bedroom))
+
+    @Test
+    fun aLauncherEntryOpensStartPlaybackForItsRoomWithAnEmptyLink() = runTest {
+        val s = setup()
+        s.coordinator.receive(launcher(bedroomId)); runCurrent()
+        assertEquals(SharedDraft("", bedroom, null, exitOnClose = true), s.draft())
+        assertEquals(emptyList(), s.actions)
+    }
+
+    @Test
+    fun aLauncherEntryIntoTheRunningAppDoesNotExitOnClose() = runTest {
+        val s = setup()
+        s.coordinator.receive(launcher(bedroomId, cold = false)); runCurrent()
+        assertEquals(false, s.draft().exitOnClose)
+    }
+
+    @Test
+    fun aColdStartFromTheLauncherWaitsForTheAddressToKnowItsTarget() = runTest {
+        val s = setup(addressKnown = false)
+        s.coordinator.receive(launcher(bedroomId)); runCurrent()
+        assertEquals(emptyList(), s.commands)
+        s.store.stored.tryEmit(address); runCurrent()
+        assertEquals(bedroom, s.draft().target)
+    }
+
+    @Test
+    fun aLauncherEntryOfAnotherHubHasNoTarget() = runTest {
+        val s = setup()
+        s.coordinator.receive(launcher(shareTargetId("0000", ShareTargetKey(bedroom)))); runCurrent()
+        assertEquals(null, s.draft().target)
     }
 }

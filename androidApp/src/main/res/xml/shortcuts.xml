@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rooms and groups published as shortcuts of this category are offered in the share sheet. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="sonora.multiroom.mobile.android.MainActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="sonora.multiroom.mobile.category.SHARE_TARGET" />
+    </share-target>
+</shortcuts>

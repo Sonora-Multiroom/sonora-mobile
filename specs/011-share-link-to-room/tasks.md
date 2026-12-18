@@ -187,7 +187,7 @@ repeat it.
 
 **Independent test**: quickstart rows 7, 16 and 17; a rename by unit test.
 
-- [ ] T029 [P] [US6] Write `TEST/domain/ShareTargetsTest.kt`. Keys and ids:
+- [X] T029 [P] [US6] Write `TEST/domain/ShareTargetsTest.kt`. Keys and ids:
   - `storeKey()` is `room:<id>` / `group:<id>`;
   - `shareTargetId(hubKey, key)` is `<hubKey>:room:<id>`;
   - `parseShareTargetId` round-trips ids that contain `:`;
@@ -200,8 +200,8 @@ repeat it.
   - turned-off ones are out even when selected;
   - order: `recent` first, in its order, then by name case-insensitively, then by key;
   - a rename shows the new name.
-- [ ] T030 [US6] Create `MAIN/domain/ShareTargets.kt` with `ShareTargetKey`, `storeKey`, `shareTargetId`, `parseShareTargetId`, `hubKeyOf` (a stable hash of `HubAddress.baseUrl`; `String.hashCode()` is not stable across platforms, so use FNV-1a 64 written out, as lowercase hex), `ShareTarget(key, name)` and `offeredShareTargets`. Makes T029 pass. Then add to `TEST/ui/session/ShareCoordinatorTest.kt`, see it fail, and implement in `ShareCoordinator`: a launcher entry (`fromLauncher`) with a valid id → a draft with an empty link, that target and `exitOnClose = coldStart`; the same when it arrives while `session.state` is `Initial` and the address is loaded afterwards (a cold start from the launcher); an id for another hub → no target
-- [ ] T031 [P] [US6] Write `TEST/ui/session/ShareTargetSyncTest.kt` with a fake `ShareTargetPublisher` (`maxCount`, `publish(list)`, `clear()`, `reportUsed(id)`):
+- [X] T030 [US6] Create `MAIN/domain/ShareTargets.kt` with `ShareTargetKey`, `storeKey`, `shareTargetId`, `parseShareTargetId`, `hubKeyOf` (a stable hash of `HubAddress.baseUrl`; `String.hashCode()` is not stable across platforms, so use FNV-1a 64 written out, as lowercase hex), `ShareTarget(key, name)` and `offeredShareTargets`. Makes T029 pass. Then add to `TEST/ui/session/ShareCoordinatorTest.kt`, see it fail, and implement in `ShareCoordinator`: a launcher entry (`fromLauncher`) with a valid id → a draft with an empty link, that target and `exitOnClose = coldStart`; the same when it arrives while `session.state` is `Initial` and the address is loaded afterwards (a cold start from the launcher); an id for another hub → no target
+- [X] T031 [P] [US6] Write `TEST/ui/session/ShareTargetSyncTest.kt` with a fake `ShareTargetPublisher` (`maxCount`, `publish(list)`, `clear()`, `reportUsed(id)`):
   - publishes on the first snapshot;
   - republishes when the set of (key, name) in the first `maxCount` changes (rename, add, turn off or on);
   - does not republish on a new order alone, nor on an unchanged snapshot;
@@ -209,8 +209,8 @@ repeat it.
   - calls `clear()` when the session has no address;
   - never clears or publishes while the hub is unreachable (stale snapshot or none);
   - publishes the new hub's targets after an address change.
-- [ ] T032 [US6] Create `MAIN/ui/session/ShareTargetSync.kt` and the `ShareTargetPublisher` interface ([research R5](research.md#r5-one-shared-function-decides-what-offers-and-one-object-publishes-when-it-changes)). It collects `session.state` in the app scope, using a `Live` snapshot only, with an empty selection until US5. Add `publisher: ShareTargetPublisher? = null` to `AppGraph`'s primary constructor and to its public `(dataStorePath, clientIdPath)` constructor. Tests and iOS leave it null; the sync does nothing without a publisher (makes T031 pass)
-- [ ] T033 [US6] Android publisher ([contract](contracts/android-share.md)):
+- [X] T032 [US6] Create `MAIN/ui/session/ShareTargetSync.kt` and the `ShareTargetPublisher` interface ([research R5](research.md#r5-one-shared-function-decides-what-offers-and-one-object-publishes-when-it-changes)). It collects `session.state` in the app scope, using a `Live` snapshot only, with an empty selection until US5. Add `publisher: ShareTargetPublisher? = null` to `AppGraph`'s primary constructor and to its public `(dataStorePath, clientIdPath)` constructor. Tests and iOS leave it null; the sync does nothing without a publisher (makes T031 pass)
+- [X] T033 [US6] Android publisher ([contract](contracts/android-share.md)):
   - Create `androidApp/src/main/res/xml/shortcuts.xml` with the `<share-target>` (`targetClass` `sonora.multiroom.mobile.android.MainActivity`, `text/plain`, category `sonora.multiroom.mobile.category.SHARE_TARGET`), and add `<meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />` to the activity.
   - Create `DROID/ShortcutSharePublisher.kt`: below API 29 every call does nothing. Otherwise `maxCount` = `ShortcutManagerCompat.getMaxShortcutCountPerActivity`, and `publish` calls `setDynamicShortcuts`, one `ShortcutInfoCompat` per target with:
     - the id;
