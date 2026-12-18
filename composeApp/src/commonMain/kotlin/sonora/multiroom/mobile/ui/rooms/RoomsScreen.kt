@@ -276,8 +276,9 @@ private fun RoomsList(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (content.cards.isNotEmpty()) {
+        if (content.cards.isNotEmpty() || content.starting != null) {
             item(key = "now-playing-label") { SectionLabel("Now playing") }
+            content.starting?.let { card -> item(key = "starting") { StartingCardView(card, stale = stale) } }
             itemsIndexed(content.cards, key = { _, card -> card.key }) { index, card ->
                 // Remembered so a reorder does not change the delay, which would restart the marquee.
                 val startDelay = remember(card.sourceName) { marqueeStartDelay(index) }

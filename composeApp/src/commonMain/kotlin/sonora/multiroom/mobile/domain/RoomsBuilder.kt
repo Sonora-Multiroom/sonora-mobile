@@ -9,6 +9,8 @@ sealed interface RoomsContent {
         val masterMuted: Boolean,
         val cards: List<NowPlayingCard>,
         val idle: List<IdleRow>,
+        /** The app's own pending start while the hub does not show it yet (MOB-011). */
+        val starting: StartingCard? = null,
     ) : RoomsContent
 }
 
@@ -44,9 +46,20 @@ data class NowPlayingCard(
 
 data class IdleRow(val roomId: String, val name: String, val state: IdleState)
 
+/** What is starting and where. It has no control: the hub has no playback to act on yet. */
+data class StartingCard(
+    /** The target's name. */
+    val title: String,
+    val isGroup: Boolean,
+    /** The source's or station's name, or "Link", which the hub has not named yet. */
+    val what: String,
+    val kind: SourceKind,
+)
+
 /** Joins outputs + groups + routes + inputs into what the Rooms screen draws (data-model.md). */
 object RoomsBuilder {
-    fun build(snapshot: HubSnapshot): RoomsContent {
+    /** [pending] is the app's own start, only when it was sent to the hub [snapshot] came from. */
+    fun build(snapshot: HubSnapshot, pending: PendingStart?): RoomsContent {
         if (snapshot.rooms.isEmpty()) return RoomsContent.NoRooms
 
         val rooms = snapshot.rooms.associateBy { it.id }
@@ -81,8 +94,12 @@ object RoomsBuilder {
             )
         }.sortedWith(compareBy({ it.title.lowercase() }, { it.key }))
 
+        val waiting = pending?.takeIf { startedRoute(snapshot, it) == null }
+        val addressed = waiting?.let { describeTarget(it.target, rooms, groups, master) }
+
+        // Its rooms are not idle any more, but not in use until the hub says so.
         val idle = snapshot.rooms
-            .filter { it.id !in occupied }
+            .filter { it.id !in occupied && it.id !in addressed?.occupies.orEmpty() }
             .map { room ->
                 val state = when {
                     !room.enabled -> IdleState.TurnedOff
@@ -99,7 +116,32 @@ object RoomsBuilder {
             masterMuted = master,
             cards = cards,
             idle = idle,
+            starting = waiting?.let { startingCard(it, addressed!!, sources, rooms, groups) },
         )
+    }
+
+    private fun startingCard(
+        pending: PendingStart,
+        addressed: TargetDescription,
+        sources: Map<String, Source>,
+        rooms: Map<String, Room>,
+        groups: Map<String, Group>,
+    ): StartingCard {
+        val gone = when (val t = pending.target) {
+            is Target.Room -> t.id !in rooms
+            is Target.Group -> t.id !in groups
+            is Target.Unknown -> true
+        }
+        val (what, kind) = when (val start = pending.what) {
+            is StartWhat.Link -> "Link" to SourceKind.Link
+            is StartWhat.Station -> stationDisplayName(start.station) to SourceKind.Radio
+            is StartWhat.Source -> {
+                val source = sources[start.id]
+                (pending.names.source ?: source?.name ?: start.id) to
+                    (source?.kind ?: inferSourceKind(SourceOrigin.Configured, null))
+            }
+        }
+        return StartingCard(if (gone) pending.names.target else addressed.title, addressed.isGroup, what, kind)
     }
 
     private fun statusAndAction(route: Route, uri: String?): Triple<CardStatus, CardAction, Boolean> {

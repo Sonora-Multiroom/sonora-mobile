@@ -55,6 +55,17 @@ internal fun marqueeStartDelay(index: Int): Int = 1_200 + (index % 4) * 600
 
 private val EdgeFade = 12.dp
 
+/** The phone's animation speed; 0 when the user has turned animations off. */
+@Composable
+internal fun animationScale(): Float {
+    val scale by produceState(1f) {
+        coroutineContext[MotionDurationScale]?.let { motion ->
+            snapshotFlow { motion.scaleFactor }.collect { value = it }
+        }
+    }
+    return scale
+}
+
 /**
  * A name that scrolls by itself when it does not fit in [maxLines]; one that fits looks exactly as
  * plain text. See [MarqueeLayout] for the three ways it is drawn. The [Text] always carries the
@@ -72,12 +83,7 @@ fun MarqueeText(
     startDelayMillis: Int = 1_200,
 ) {
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    val animationScale by produceState(1f) {
-        coroutineContext[MotionDurationScale]?.let { scale ->
-            snapshotFlow { scale.scaleFactor }.collect { value = it }
-        }
-    }
-    val scrollAllowed = canScroll(stale, windowFocused, animationScale)
+    val scrollAllowed = canScroll(stale, windowFocused, animationScale())
     val measurer = rememberTextMeasurer()
 
     key(text) {

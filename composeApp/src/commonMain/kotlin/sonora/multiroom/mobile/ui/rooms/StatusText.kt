@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui.rooms
 
+import sonora.multiroom.mobile.domain.StartingCard
 import sonora.multiroom.mobile.domain.SourceKind
 import sonora.multiroom.mobile.domain.CardStatus
 import sonora.multiroom.mobile.domain.NowPlayingCard
@@ -33,4 +34,11 @@ fun statusLine(card: NowPlayingCard): String {
         word
     }
     return if (card.notConnected) "$line · Not connected" else line
+}
+
+/** What TalkBack says for the "Starting…" card. */
+internal fun startingCardSpoken(card: StartingCard): String {
+    // A link has no name yet; "a link" reads as a sentence.
+    val what = if (card.kind == SourceKind.Link && card.what == "Link") "a link" else card.what
+    return "Starting $what in ${card.title}"
 }

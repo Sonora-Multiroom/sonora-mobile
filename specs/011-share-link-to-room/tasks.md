@@ -149,7 +149,7 @@ repeat it.
 
 **Independent test**: quickstart rows 13 and 14.
 
-- [ ] T022 [P] [US4] Write the `RoomsBuilder.build(snapshot, pending)` cases in `TEST/domain/RoomsBuilderTest.kt`:
+- [X] T022 [P] [US4] Write the `RoomsBuilder.build(snapshot, pending)` cases in `TEST/domain/RoomsBuilderTest.kt`:
   - no pending start → as today;
   - pending on an idle room → a `StartingCard` first in "Now playing", with `title` the room's name, `isGroup` false, `what` "Link" for a link, the station name for a station, the source name for a source, and `kind` `Link`, `Radio` or the source's kind;
   - the target's rooms leave Idle, and `inUse` does not count them;
@@ -158,14 +158,14 @@ repeat it.
   - `startedRoute` finds the route by `routeId`, or by match before the answer → no starting card;
   - a target missing from the snapshot → `title` = `names.target`;
   - the builder's signature is `build(snapshot, pending)`. It does not check the address: `RoomsViewModel` does that (T024).
-- [ ] T023 [US4] Implement `StartingCard(title, isGroup, what, kind)` and `RoomsContent.Rooms.starting` in `MAIN/domain/RoomsBuilder.kt`. Update every caller (makes T022 pass)
-- [ ] T024 [P] [US4] Extend the Rooms view model tests (`TEST/ui/rooms/RoomsViewModelControlsTest.kt` or a new `RoomsViewModelStartingTest.kt`):
+- [X] T023 [US4] Implement `StartingCard(title, isGroup, what, kind)` and `RoomsContent.Rooms.starting` in `MAIN/domain/RoomsBuilder.kt`. Update every caller (makes T022 pass)
+- [X] T024 [P] [US4] Extend the Rooms view model tests (`TEST/ui/rooms/RoomsViewModelControlsTest.kt` or a new `RoomsViewModelStartingTest.kt`):
   - the card appears when `starter.pending` is set and leaves when it clears, with the same snapshot instance;
   - two equal (snapshot, pending) pairs build once;
   - a pending start whose `address` is not the session's address shows no card. The view model passes `pending` only when `pending.address == s.address`, and null otherwise.
-- [ ] T025 [US4] In `MAIN/ui/rooms/RoomsViewModel.kt`, take the `PlaybackStarter`, combine `starter.pending` into `state`, and cache the build on (snapshot, pending). Update `roomsViewModel()` in `MAIN/AppGraph.kt` and the view model's construction in `TEST/ui/rooms/RoomsViewModelControlsTest.kt` (makes T024 pass)
-- [ ] T026 [P] [US4] Add to `TEST/ui/theme/ContrastTest.kt` the pairs `text`, `textSoft` and the link kind's icon colour `#FF8A5B` on `surfaceSunken` `#121418`, each at least 4.5:1 for text (3:1 for the icon). Add `val surfaceSunken: Color = Color(0xFF121418)` to `MAIN/ui/theme/Tokens.kt` ([research R13](research.md#r13-the-starting-cards-colour-is-a-token))
-- [ ] T027 [US4] Create `MAIN/ui/rooms/StartingCard.kt` from `design/screens/RoomsStarting.dc.html`:
+- [X] T025 [US4] In `MAIN/ui/rooms/RoomsViewModel.kt`, take the `PlaybackStarter`, combine `starter.pending` into `state`, and cache the build on (snapshot, pending). Update `roomsViewModel()` in `MAIN/AppGraph.kt` and the view model's construction in `TEST/ui/rooms/RoomsViewModelControlsTest.kt` (makes T024 pass)
+- [X] T026 [P] [US4] Add to `TEST/ui/theme/ContrastTest.kt` the pairs `text`, `textSoft` and the link kind's icon colour `#FF8A5B` on `surfaceSunken` `#121418`, each at least 4.5:1 for text (3:1 for the icon). Add `val surfaceSunken: Color = Color(0xFF121418)` to `MAIN/ui/theme/Tokens.kt` ([research R13](research.md#r13-the-starting-cards-colour-is-a-token))
+- [X] T027 [US4] Create `MAIN/ui/rooms/StartingCard.kt` from `design/screens/RoomsStarting.dc.html`:
   - radius 22, a dashed 1 dp `sheetHandle` outline on `surfaceSunken`, and the kind tile;
   - the title in Sora 17 sp, then "<what> · Starting…" in `textSoft`;
   - a pulse that stops when animations are off, read as `MarqueeText` reads it;
@@ -174,7 +174,7 @@ repeat it.
   - drawn stale with the rest when the connection is stale.
 
   Show it first in the Now playing list in `MAIN/ui/rooms/RoomsScreen.kt`.
-- [ ] T028 [US4] Add to `TEST/ui/startplayback/StartPlaybackViewModelTest.kt`, then implement in `MAIN/ui/startplayback/StartPlaybackViewModel.kt`, `StartPlaybackUiState.kt` and `StartPlaybackText.kt` (from `design/screens/StartPlaybackPending.dc.html`):
+- [X] T028 [US4] Add to `TEST/ui/startplayback/StartPlaybackViewModelTest.kt`, then implement in `MAIN/ui/startplayback/StartPlaybackViewModel.kt`, `StartPlaybackUiState.kt` and `StartPlaybackText.kt` (from `design/screens/StartPlaybackPending.dc.html`):
   - while another owner's start is pending, the screen shows its link or source and its target, locked, plus the line "Starting <what> in <target>…" (`<what>`: the source's or station's name, or "link"), and Play disabled;
   - its outcome is never consumed here;
   - when it clears, the screen's own draft comes back unlocked.

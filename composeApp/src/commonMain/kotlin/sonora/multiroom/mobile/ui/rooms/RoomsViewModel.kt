@@ -6,6 +6,7 @@ import sonora.multiroom.mobile.domain.CardAction
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.NowPlayingCard
+import sonora.multiroom.mobile.domain.PendingStart
 import sonora.multiroom.mobile.domain.RoomsBuilder
 import sonora.multiroom.mobile.domain.RoomsContent
 import sonora.multiroom.mobile.ui.UserAction
@@ -13,6 +14,7 @@ import sonora.multiroom.mobile.ui.actionErrorMessage
 import sonora.multiroom.mobile.ui.session.AppMessages
 import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
+import sonora.multiroom.mobile.ui.session.PlaybackStarter
 import sonora.multiroom.mobile.ui.session.SessionState
 import sonora.multiroom.mobile.ui.session.VolumeDragController
 import androidx.lifecycle.ViewModel
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 class RoomsViewModel(
     private val session: HubSession,
     messages: AppMessages,
+    private val starter: PlaybackStarter,
 ) : ViewModel() {
     private class Local(val inFlight: Set<ActionKey> = emptySet(), val message: String? = null)
 
@@ -44,20 +47,25 @@ class RoomsViewModel(
         onError = { name, error -> reportFailure(UserAction.Volume, name, error) },
     )
 
-    /** The last snapshot built into content, so the build runs once per refresh. */
-    private var built: Pair<HubSnapshot, RoomsContent>? = null
+    private class Built(val snapshot: HubSnapshot, val pending: PendingStart?, val content: RoomsContent)
 
-    private fun contentOf(snapshot: HubSnapshot): RoomsContent {
-        built?.takeIf { it.first === snapshot }?.let { return it.second }
-        return RoomsBuilder.build(snapshot).also { built = snapshot to it }
+    /** The last build, so it runs once per snapshot and pending start. */
+    private var built: Built? = null
+
+    private fun contentOf(s: SessionState.Connected, pending: PendingStart?): RoomsContent? {
+        val snapshot = s.snapshot ?: return null
+        // A start sent to another hub has nothing to do with these rooms.
+        val mine = pending?.takeIf { it.address == s.address }
+        built?.takeIf { it.snapshot === snapshot && it.pending == mine }?.let { return it.content }
+        return RoomsBuilder.build(snapshot, mine).also { built = Built(snapshot, mine, it) }
     }
 
-    val state: StateFlow<RoomsUiState> = combine(session.state, volume.pending, local) { s, pending, local ->
+    val state: StateFlow<RoomsUiState> = combine(session.state, volume.pending, local, starter.pending) { s, pending, local, start ->
         when (s) {
             SessionState.Initial -> RoomsUiState.Initial
             SessionState.NoAddress -> RoomsUiState.NoAddress
             is SessionState.Connected -> {
-                val content = s.snapshot?.let(::contentOf)
+                val content = contentOf(s, start)
                 RoomsUiState.Connected(
                     address = s.address,
                     connection = s.connection,
@@ -119,7 +127,7 @@ class RoomsViewModel(
     private fun liveCard(key: String): NowPlayingCard? {
         val s = session.state.value as? SessionState.Connected ?: return null
         if (s.connection != Connection.Live) return null
-        return (s.snapshot?.let(::contentOf) as? RoomsContent.Rooms)?.cards?.firstOrNull { it.key == key }
+        return (contentOf(s, starter.pending.value) as? RoomsContent.Rooms)?.cards?.firstOrNull { it.key == key }
     }
 
     private fun reportFailure(action: UserAction, targetName: String, error: HubError) =
@@ -159,7 +167,7 @@ class RoomsViewModel(
     fun onMasterMuteToggle() {
         val s = session.state.value as? SessionState.Connected ?: return
         if (s.connection != Connection.Live) return
-        val muted = (s.snapshot?.let(::contentOf) as? RoomsContent.Rooms)?.masterMuted ?: return
+        val muted = (contentOf(s, starter.pending.value) as? RoomsContent.Rooms)?.masterMuted ?: return
         val repo = session.repository ?: return
         if (!startAction(ActionKey.MasterMute)) return
         viewModelScope.launch {

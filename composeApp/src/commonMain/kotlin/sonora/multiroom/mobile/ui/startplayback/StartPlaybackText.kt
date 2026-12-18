@@ -57,6 +57,9 @@ internal fun fixedTargetNoteText(unusable: Unusable, name: String, isGroup: Bool
     Unusable.Removed -> "$name no longer exists"
 }
 
+/** The line shown while another start is pending; [what] is null for a link. */
+internal fun pendingStartText(what: String?, target: String): String = "Starting ${what ?: "link"} in $target…"
+
 internal fun playLabelText(label: PlayLabel): String = when (label) {
     PlayLabel.Play -> "Play"
     is PlayLabel.PlaySource -> "Play ${label.source} in ${label.target}"

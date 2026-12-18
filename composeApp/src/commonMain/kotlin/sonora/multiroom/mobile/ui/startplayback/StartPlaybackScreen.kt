@@ -34,11 +34,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import sonora.multiroom.mobile.ui.rooms.PulseDot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -161,9 +164,9 @@ internal fun StartPlaybackContentView(
         val connection = state.connection
         val link = @Composable {
             LinkField(
-                text = state.linkText,
-                messageShown = state.linkMessageShown,
-                enabled = !state.starting,
+                text = state.shownLinkText,
+                messageShown = state.linkMessageShown && state.otherStart == null,
+                enabled = !state.locked,
                 onChange = onLinkChange,
                 onFocusLost = onLinkFocusLost,
                 onDone = onLinkDone,
@@ -252,7 +255,7 @@ private fun Lists(
     onSelectStation: (Station) -> Unit,
 ) {
     val colors = SonoraTheme.colors
-    val locked = state.starting
+    val locked = state.locked
 
     state.radio?.let { rows ->
         RadioSection(
@@ -270,7 +273,7 @@ private fun Lists(
     } else {
         Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (option in content.sources) {
-                SourceRow(option, selected = option.id == state.selectedSourceId, enabled = !locked, onClick = { onSelectSource(option.id) })
+                SourceRow(option, selected = option.id == state.shownSourceId, enabled = !locked, onClick = { onSelectSource(option.id) })
             }
         }
     }
@@ -287,7 +290,7 @@ private fun Lists(
                 for (option in pair) {
                     TargetTile(
                         option,
-                        selected = option.target == state.selectedTarget,
+                        selected = option.target == state.shownTarget,
                         enabled = !locked,
                         onClick = { onSelectTarget(option.target) },
                         modifier = Modifier.weight(1f),
@@ -327,7 +330,15 @@ private fun Footer(state: StartPlaybackUiState, onPlay: () -> Unit) {
                 color = colors.textMuted,
             )
         }
-        val look = if (state.playEnabled || state.starting) colors.accent else colors.accent.copy(alpha = 0.38f)
+        state.otherStart?.let { PendingStartLine(it.line) }
+        // Waiting for another start the button is drawn off (design StartPlaybackPending).
+        val waiting = state.otherStart != null
+        val look = when {
+            waiting -> colors.accentContainer
+            state.playEnabled || state.starting -> colors.accent
+            else -> colors.accent.copy(alpha = 0.38f)
+        }
+        val labelColor = if (waiting) colors.warningText else colors.onAccent
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -337,7 +348,7 @@ private fun Footer(state: StartPlaybackUiState, onPlay: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!state.starting) {
+            if (!state.starting && !waiting) {
                 Icon(SonoraIcons.Play, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(20.dp))
             }
             // Three parts: only the name shrinks and ends in "…", so the target is never cut off.
@@ -351,7 +362,7 @@ private fun Footer(state: StartPlaybackUiState, onPlay: () -> Unit) {
                 Text(
                     parts.before,
                     style = style,
-                    color = colors.onAccent,
+                    color = labelColor,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
@@ -362,14 +373,27 @@ private fun Footer(state: StartPlaybackUiState, onPlay: () -> Unit) {
                     Text(
                         parts.name,
                         style = style,
-                        color = colors.onAccent,
+                        color = labelColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                if (parts.after.isNotEmpty()) Text(parts.after, style = style, color = colors.onAccent, maxLines = 1, softWrap = false)
+                if (parts.after.isNotEmpty()) Text(parts.after, style = style, color = labelColor, maxLines = 1, softWrap = false)
             }
         }
+    }
+}
+
+/** "Starting <what> in <target>…": a status, announced once. */
+@Composable
+private fun PendingStartLine(line: String) {
+    Row(
+        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PulseDot()
+        Text(line, style = SonoraTheme.type.body13, color = SonoraTheme.colors.textSoft)
     }
 }

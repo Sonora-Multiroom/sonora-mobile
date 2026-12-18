@@ -102,5 +102,5 @@ class AppGraph(
     fun radioViewModel(savedState: SavedStateHandle, region: () -> String) =
         RadioViewModel(savedState, session, radioAvailability, stationPicker, radioStore, region)
 
-    fun roomsViewModel() = RoomsViewModel(session, messages)
+    fun roomsViewModel() = RoomsViewModel(session, messages, starter)
 }

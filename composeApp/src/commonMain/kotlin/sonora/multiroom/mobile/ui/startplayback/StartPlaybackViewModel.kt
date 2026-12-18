@@ -7,6 +7,7 @@ import sonora.multiroom.mobile.domain.ConsequenceLine
 import sonora.multiroom.mobile.domain.FixedTarget
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.LinkCheck
+import sonora.multiroom.mobile.domain.PendingStart
 import sonora.multiroom.mobile.domain.checkLink
 import sonora.multiroom.mobile.domain.StartConsequence
 import sonora.multiroom.mobile.domain.StartNames
@@ -88,6 +89,9 @@ class StartPlaybackViewModel(
      */
     private var started = false
 
+    /** A start of another screen, or of a direct share, that is still pending (MOB-011). */
+    private var other: PendingStart? = null
+
     init {
         if (fixedTarget != null && savedState.get<String>(FIXED_NAME_KEY) == null && fixedName != null) {
             savedState[FIXED_NAME_KEY] = fixedName
@@ -107,6 +111,12 @@ class StartPlaybackViewModel(
         }
         viewModelScope.launch { session.state.collect(::onSession) }
         viewModelScope.launch { starter.attempt.collect(::onAttempt) }
+        viewModelScope.launch {
+            starter.pending.collect { pending ->
+                other = pending?.takeIf { it.owner != owner }
+                if (!started) _state.update(::derive)
+            }
+        }
         viewModelScope.launch {
             availability.state.collect { state ->
                 val previous = offer
@@ -211,31 +221,51 @@ class StartPlaybackViewModel(
     private fun derive(s: StartPlaybackUiState): StartPlaybackUiState {
         // A chosen station counts only while the hub offers radio; everything below reads this one value.
         val station = rawStation?.takeIf { offer == RadioOffer.Offered }
-        val rows = radioRows(offer == RadioOffer.Offered, recent, station)
-        val content = baseContent?.let { it.copy(sources = hideListedStations(it.sources, rows, s.selectedSourceId)) }
+        val pendingElsewhere = other?.let(::otherStartOf)
+        val rows = radioRows(
+            offer == RadioOffer.Offered, recent,
+            if (pendingElsewhere != null) pendingElsewhere.station else station,
+        )
+        val shownSourceId = if (pendingElsewhere != null) pendingElsewhere.sourceId else s.selectedSourceId
+        val content = baseContent?.let { it.copy(sources = hideListedStations(it.sources, rows, shownSourceId)) }
         val what = whatOf(s, station)
         val sourceName = content?.sources?.firstOrNull { it.id == s.selectedSourceId }?.name
         val targetName = if (fixedTarget != null) s.fixed?.takeIf { it.unusable == null }?.name
         else content?.targets?.firstOrNull { it.target == s.selectedTarget }?.name
         val hasWhat = if (what is StartWhat.Source) sourceName != null else what != null
         val ready = hasWhat && targetName != null
+        val busy = s.starting || pendingElsewhere != null
         val label = when {
-            s.starting -> PlayLabel.Starting
+            busy -> PlayLabel.Starting
             ready && what is StartWhat.Source -> PlayLabel.PlaySource(sourceName!!, targetName!!)
             ready && what is StartWhat.Station -> PlayLabel.PlaySource(stationDisplayName(what.station), targetName!!)
             ready -> PlayLabel.PlayLink(targetName!!)
             else -> PlayLabel.Play
         }
-        val consequence = snapshot?.takeIf { ready }?.let { StartConsequence.of(it, what!!, s.selectedTarget!!) }
+        // What the screen's own choices would stop is not what is on screen while another start runs.
+        val consequence = snapshot?.takeIf { ready && pendingElsewhere == null }
+            ?.let { StartConsequence.of(it, what!!, s.selectedTarget!!) }
         return s.copy(
             content = content,
             selectedStation = station,
             radio = rows,
             playLabel = label,
             // A start the hub would refuse as "already playing" is not offered.
-            playEnabled = ready && !s.starting && s.connection == Connection.Live &&
+            playEnabled = ready && !busy && s.connection == Connection.Live &&
                 consequence?.line !is ConsequenceLine.AlreadyPlaying,
             consequence = consequence,
+            otherStart = pendingElsewhere,
+        )
+    }
+
+    private fun otherStartOf(pending: PendingStart): OtherStart {
+        val what = pending.what
+        return OtherStart(
+            link = (what as? StartWhat.Link)?.uri,
+            sourceId = (what as? StartWhat.Source)?.id,
+            station = (what as? StartWhat.Station)?.station,
+            target = pending.target,
+            line = pendingStartText(pending.names.source, pending.names.target),
         )
     }
 
@@ -249,7 +279,7 @@ class StartPlaybackViewModel(
 
     fun onSelectSource(id: String) {
         _state.update { current ->
-            if (current.starting || current.content?.sources?.any { it.id == id } != true) return@update current
+            if (current.locked || current.content?.sources?.any { it.id == id } != true) return@update current
             // At most one selection: a source clears the link (FR-005).
             forgetShareMessage()
             clearStation()
@@ -263,7 +293,7 @@ class StartPlaybackViewModel(
     /** Chosen on the radio screen or from a recent row: deselects a source and empties the link. */
     fun onSelectStation(station: Station) {
         _state.update { current ->
-            if (current.starting) return@update current
+            if (current.locked) return@update current
             forgetShareMessage()
             rawStation = station
             savedState[STATION_KEY] = encodeStation(station)
@@ -287,7 +317,7 @@ class StartPlaybackViewModel(
     fun onSelectTarget(target: Target) {
         if (fixedTarget != null) return
         _state.update { current ->
-            if (current.starting || current.content?.targets?.any { it.target == target && it.selectable } != true) {
+            if (current.locked || current.content?.targets?.any { it.target == target && it.selectable } != true) {
                 return@update current
             }
             forgetShareMessage()
@@ -313,7 +343,7 @@ class StartPlaybackViewModel(
 
     private fun setLink(text: String, showMessage: Boolean) {
         _state.update { current ->
-            if (current.starting) return@update current
+            if (current.locked) return@update current
             val check = checkLink(text)
             if (text != current.linkText) forgetShareMessage()
             val sourceId = if (check == LinkCheck.Empty) current.selectedSourceId else null

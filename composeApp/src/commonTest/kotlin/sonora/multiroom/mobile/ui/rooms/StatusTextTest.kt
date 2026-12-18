@@ -4,6 +4,7 @@ import sonora.multiroom.mobile.domain.CardAction
 import sonora.multiroom.mobile.domain.CardStatus
 import sonora.multiroom.mobile.domain.NowPlayingCard
 import sonora.multiroom.mobile.domain.SourceKind
+import sonora.multiroom.mobile.domain.StartingCard
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -65,5 +66,17 @@ class StatusTextTest {
     fun aStationReadsAsALiveStream() {
         assertEquals("Radio · Live stream", statusLine(card(CardStatus.LiveStream, SourceKind.Radio)))
         assertEquals("Living Room + Kitchen · Live stream", statusLine(card(CardStatus.LiveStream, SourceKind.Radio, members = listOf("Living Room", "Kitchen"))))
+    }
+
+    @Test
+    fun aStartingCardIsSpokenWithWhatAndWhere() {
+        assertEquals(
+            "Starting a link in Bedroom",
+            startingCardSpoken(StartingCard("Bedroom", isGroup = false, what = "Link", kind = SourceKind.Link)),
+        )
+        assertEquals(
+            "Starting Jazz FM in Downstairs",
+            startingCardSpoken(StartingCard("Downstairs", isGroup = true, what = "Jazz FM", kind = SourceKind.Stream)),
+        )
     }
 }

@@ -545,6 +545,97 @@ class StartPlaybackViewModelTest {
         opened.vm.onHidden()
     }
 
+    // ---- while another start is pending (MOB-011) -----------------------------------------------
+
+    private fun Setup.startElsewhere(what: StartWhat, target: Target, names: StartNames) {
+        starter.start(what, target, names, StartOrigin.StartPlayback, "other")
+    }
+
+    @Test
+    fun anotherPendingStartIsShownLockedWithWhatAndWhere() = runViewModelTest {
+        val s = live()
+        s.repo.startDelayMs = 100
+        s.startElsewhere(StartWhat.Link("https://youtu.be/abc"), bedroom, StartNames(null, "Bedroom"))
+        runCurrent()
+        assertEquals("Starting link in Bedroom…", s.ui.otherStart?.line)
+        assertEquals("https://youtu.be/abc", s.ui.shownLinkText)
+        assertEquals(bedroom, s.ui.shownTarget)
+        assertNull(s.ui.shownSourceId)
+        assertTrue(s.ui.locked)
+        assertFalse(s.ui.playEnabled)
+        assertEquals(PlayLabel.Starting, s.ui.playLabel)
+        assertNull(s.ui.consequence)
+        s.vm.onLinkChange("https://x.org/mine")
+        s.vm.onSelectSource("jazz")
+        s.vm.onSelectTarget(Target.Room("kitchen"))
+        assertEquals("", s.ui.linkText)
+        assertNull(s.ui.selectedSourceId)
+        assertNull(s.ui.selectedTarget)
+        advanceTimeBy(100); runCurrent()
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aPendingSourceStartNamesTheSource() = runViewModelTest {
+        val s = live()
+        s.repo.startDelayMs = 100
+        s.startElsewhere(StartWhat.Source("jazz"), bedroom, StartNames("Jazz24", "Bedroom"))
+        runCurrent()
+        assertEquals("Starting Jazz24 in Bedroom…", s.ui.otherStart?.line)
+        assertEquals("jazz", s.ui.shownSourceId)
+        advanceTimeBy(100); runCurrent()
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun theScreensOwnDraftComesBackUnlockedAndTheOtherOutcomeIsNotConsumed() = runViewModelTest {
+        val s = live()
+        s.vm.onSelectSource("news")
+        s.vm.onSelectTarget(Target.Room("kitchen"))
+        s.repo.startDelayMs = 100
+        s.repo.startResults += HubResult.Err(HubError.Rejected(422, null))
+        s.startElsewhere(StartWhat.Source("jazz"), bedroom, StartNames("Jazz24", "Bedroom"))
+        runCurrent()
+        assertEquals("jazz", s.ui.shownSourceId)
+        advanceTimeBy(100); runCurrent()
+        assertNull(s.ui.otherStart)
+        assertFalse(s.ui.locked)
+        assertEquals("news", s.ui.shownSourceId)
+        assertEquals(Target.Room("kitchen"), s.ui.shownTarget)
+        assertTrue(s.ui.playEnabled)
+        assertNull(s.ui.message)
+        assertEquals(StartAttempt.Failed("other", StartFailure.Other), s.starter.attempt.value)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aScreenOpenedWhileAStartIsPendingStillListsWhatTheHubHas() = runViewModelTest {
+        val s = live(visible = false)
+        s.repo.startDelayMs = 10_000
+        s.session.acquire(); runCurrent()
+        s.startElsewhere(StartWhat.Link("https://youtu.be/abc"), bedroom, StartNames(null, "Bedroom"))
+        runCurrent()
+        s.vm.onVisible()
+        s.refresh(snapshot(sources = listOf(source("fresh", "Fresh"))))
+        runCurrent()
+        assertEquals(listOf("fresh"), s.ui.content?.sources?.map { it.id })
+        advanceTimeBy(10_000); runCurrent()
+        s.vm.onHidden()
+        s.session.release()
+    }
+
+    @Test
+    fun theScreensOwnStartHasNoPendingLine() = runViewModelTest {
+        val s = live()
+        s.pickJazzInBedroom()
+        s.repo.startDelayMs = 100
+        s.vm.onPlay(); runCurrent()
+        assertNull(s.ui.otherStart)
+        assertTrue(s.ui.locked)
+        advanceTimeBy(100); runCurrent()
+        s.vm.onHidden()
+    }
+
     // ---- saved state ----------------------------------------------------------------------------
 
     @Test
