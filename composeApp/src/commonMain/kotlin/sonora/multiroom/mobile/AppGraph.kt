@@ -10,8 +10,8 @@ import sonora.multiroom.mobile.data.HubAddressStore
 import sonora.multiroom.mobile.data.HubRepositoryFactory
 import sonora.multiroom.mobile.data.KtorHubRepositoryFactory
 import sonora.multiroom.mobile.data.createHubHttpClient
-import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.data.httpEngine
+import sonora.multiroom.mobile.ui.nav.Destination
 import sonora.multiroom.mobile.ui.nowplaying.NowPlayingViewModel
 import sonora.multiroom.mobile.ui.radio.RadioViewModel
 import sonora.multiroom.mobile.ui.rooms.RoomsViewModel
@@ -81,8 +81,11 @@ class AppGraph(
     fun nowPlayingViewModel(routeId: String, savedState: SavedStateHandle, startedAfterSeq: Long? = null, targetName: String? = null) =
         NowPlayingViewModel(routeId, savedState, session, messages, startedAfterSeq, targetName)
 
-    fun startPlaybackViewModel(targetId: String?, fixedTarget: Target?, fixedName: String?, savedState: SavedStateHandle) =
-        StartPlaybackViewModel(targetId, fixedTarget, fixedName, savedState, session, starter, radioAvailability, stationPicker, radioStore)
+    fun startPlaybackViewModel(key: Destination.StartPlayback, savedState: SavedStateHandle) =
+        StartPlaybackViewModel(
+            key.targetId, key.fixedTarget, key.fixedName, savedState, session, starter, key, radioAvailability,
+            stationPicker, radioStore,
+        )
 
     fun radioViewModel(savedState: SavedStateHandle, region: () -> String) =
         RadioViewModel(savedState, session, radioAvailability, stationPicker, radioStore, region)

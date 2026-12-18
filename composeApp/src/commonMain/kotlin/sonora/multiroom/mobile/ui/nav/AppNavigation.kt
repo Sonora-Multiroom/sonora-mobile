@@ -30,7 +30,7 @@ fun AppNavigation(graph: AppGraph, backStack: AppBackStack, onExit: () -> Unit) 
             onBack = {
                 // System Back leaves Start Playback without its Close button: a start in flight must
                 // report to Rooms, not to the closing screen (research R9).
-                if (backStack.top is Destination.StartPlayback) graph.starter.detach()
+                (backStack.top as? Destination.StartPlayback)?.let(graph.starter::detach)
                 if (!backStack.pop()) onExit()
             },
             modifier = Modifier.weight(1f),
@@ -74,7 +74,7 @@ fun AppNavigation(graph: AppGraph, backStack: AppBackStack, onExit: () -> Unit) 
                 }
                 entry<Destination.StartPlayback> { key ->
                     StartPlaybackScreen(
-                        viewModel = viewModel { graph.startPlaybackViewModel(key.targetId, key.fixedTarget, key.fixedName, createSavedStateHandle()) },
+                        viewModel = viewModel { graph.startPlaybackViewModel(key, createSavedStateHandle()) },
                         onClose = { backStack.pop() },
                         // Back from Now Playing returns to where Start Playback was opened (FR-015).
                         onOpenRadio = { backStack.push(Destination.Radio) },

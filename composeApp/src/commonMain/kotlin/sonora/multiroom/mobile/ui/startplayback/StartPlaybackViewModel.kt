@@ -10,6 +10,7 @@ import sonora.multiroom.mobile.domain.LinkCheck
 import sonora.multiroom.mobile.domain.checkLink
 import sonora.multiroom.mobile.domain.StartConsequence
 import sonora.multiroom.mobile.domain.StartNames
+import sonora.multiroom.mobile.domain.StartOrigin
 import sonora.multiroom.mobile.domain.StartPlaybackBuilder
 import sonora.multiroom.mobile.domain.StartPlaybackContent
 import sonora.multiroom.mobile.domain.StartWhat
@@ -54,6 +55,8 @@ class StartPlaybackViewModel(
     private val savedState: SavedStateHandle,
     private val session: HubSession,
     private val starter: PlaybackStarter,
+    /** This entry's destination key: what the starter knows this screen's start by (MOB-011). */
+    private val owner: Any,
     private val availability: RadioAvailability,
     private val picker: StationPicker,
     store: RadioStore,
@@ -309,23 +312,29 @@ class StartPlaybackViewModel(
         }
         val names = StartNames(sourceName, targetName)
         pendingNames = names
-        starter.start(what, target, names)
+        starter.start(what, target, names, StartOrigin.StartPlayback, owner)
     }
 
     private fun onAttempt(attempt: StartAttempt?) {
+        // Another screen's start is none of this one's business (MOB-011).
+        if (attempt != null && attempt.owner != owner) return
         when (attempt) {
-            null -> if (!started) _state.update { derive(it.copy(starting = false)) }
-            StartAttempt.Starting -> _state.update { derive(it.copy(starting = true)) }
+            null -> if (!started && _state.value.starting) {
+                _state.update { derive(it.copy(starting = false)) }
+                // What the hub reported while the start ran was left aside.
+                onSession(session.state.value)
+            }
+            is StartAttempt.Starting -> _state.update { derive(it.copy(starting = true)) }
             is StartAttempt.Done -> {
                 val name = pendingNames?.target ?: ""
                 // Stays as it was ("Starting…", selections locked) until the screen is gone.
                 started = true
                 _state.update { it.copy(exit = StartExit.Started(attempt.route.id, attempt.startedAfterSeq, name)) }
-                starter.consume()
+                starter.consume(owner)
             }
             is StartAttempt.Failed -> {
                 _state.update { derive(it.copy(starting = false, message = startFailureMessage(attempt.failure))) }
-                starter.consume()
+                starter.consume(owner)
                 // What the hub reported while the start ran was left aside, and may be all it says.
                 onSession(session.state.value)
             }
@@ -336,7 +345,7 @@ class StartPlaybackViewModel(
 
     /** Close or Back. A start in flight carries on and reports to Rooms (research R9). */
     fun onClose() {
-        starter.detach()
+        starter.detach(owner)
         _state.update { it.copy(exit = StartExit.Closed) }
     }
 
@@ -368,7 +377,7 @@ class StartPlaybackViewModel(
     fun consumeExit() = _state.update { it.copy(exit = null) }
 
     override fun onCleared() {
-        starter.detach()
+        starter.detach(owner)
     }
 
     private companion object {

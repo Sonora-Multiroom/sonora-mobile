@@ -24,6 +24,9 @@ import sonora.multiroom.mobile.domain.RouteStatus
 import sonora.multiroom.mobile.domain.Source
 import sonora.multiroom.mobile.domain.SourceKind
 import sonora.multiroom.mobile.domain.SourceOrigin
+import sonora.multiroom.mobile.domain.StartNames
+import sonora.multiroom.mobile.domain.StartOrigin
+import sonora.multiroom.mobile.domain.StartWhat
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.runViewModelTest
 import sonora.multiroom.mobile.ui.rooms.FakeFactory
@@ -33,6 +36,8 @@ import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
 import sonora.multiroom.mobile.ui.session.PlaybackStarter
 import sonora.multiroom.mobile.ui.session.RadioAvailability
+import sonora.multiroom.mobile.ui.session.StartAttempt
+import sonora.multiroom.mobile.ui.StartFailure
 import sonora.multiroom.mobile.ui.session.StationPicker
 import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.launch
@@ -49,6 +54,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StartPlaybackViewModelTest {
+    /** The token of the screen under test; "other" stands for any other screen. */
+    private val SCREEN = "screen"
+
     private val address = HubAddress("http://hub:8080")
     private val bedroom = Target.Room("bedroom")
 
@@ -105,7 +113,7 @@ class StartPlaybackViewModelTest {
         script(factory.last)
         val availability = RadioAvailability(session, backgroundScope)
         val picker = StationPicker()
-        val vm = StartPlaybackViewModel(initialTargetId, fixedTarget, fixedName, handle, session, starter, availability, picker, store)
+        val vm = StartPlaybackViewModel(initialTargetId, fixedTarget, fixedName, handle, session, starter, SCREEN, availability, picker, store)
         if (visible) vm.onVisible()
         runCurrent()
         return Setup(vm, session, factory, starter, posted, handle, picker, availability, store, addresses)
@@ -359,6 +367,35 @@ class StartPlaybackViewModelTest {
         assertEquals(StartExit.Closed, s.ui.exit)
         advanceTimeBy(100); runCurrent()
         assertEquals(listOf("Couldn't start playback"), s.posted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun closingAScreenDoesNotDetachAnotherScreensStart() = runViewModelTest {
+        val s = live()
+        s.repo.startDelayMs = 100
+        s.repo.startResults += HubResult.Err(HubError.Rejected(422, null))
+        s.starter.start(StartWhat.Source("jazz"), bedroom, StartNames("Jazz24", "Bedroom"), StartOrigin.StartPlayback, "other")
+        runCurrent()
+        s.vm.onClose()
+        advanceTimeBy(100); runCurrent()
+        assertEquals(StartAttempt.Failed("other", StartFailure.Other), s.starter.attempt.value)
+        assertEquals(emptyList(), s.posted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun systemBackSendsALateFailureToRoomsAndNotToTheClosingScreen() = runViewModelTest {
+        val s = live()
+        s.pickJazzInBedroom()
+        s.repo.startDelayMs = 100
+        s.repo.startResults += HubResult.Err(HubError.Rejected(422, null))
+        s.vm.onPlay(); runCurrent()
+        // AppNavigation detaches the entry at once; the view model is cleared only after the animation.
+        s.starter.detach(SCREEN)
+        advanceTimeBy(100); runCurrent()
+        assertEquals(listOf("Couldn't start playback"), s.posted)
+        assertNull(s.ui.message)
         s.vm.onHidden()
     }
 
