@@ -27,6 +27,7 @@ import sonora.multiroom.mobile.ui.session.SettingsNavigator
 import sonora.multiroom.mobile.ui.session.ShareCoordinator
 import sonora.multiroom.mobile.ui.session.ShareTargetPublisher
 import sonora.multiroom.mobile.ui.session.ShareTargetSync
+import sonora.multiroom.mobile.ui.session.ShareUse
 import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.startplayback.StartPlaybackViewModel
 import sonora.multiroom.mobile.ui.settings.SettingsViewModel
@@ -44,7 +45,7 @@ class AppGraph(
     clientIdStore: ClientIdStore,
     val repositoryFactory: HubRepositoryFactory = KtorHubRepositoryFactory(createHubHttpClient(httpEngine().create())),
     /** The platform's direct-share targets; null where there are none (MOB-011). */
-    publisher: ShareTargetPublisher? = null,
+    private val publisher: ShareTargetPublisher? = null,
 ) {
     /**
      * Production wiring: the platform only supplies where the two preferences files live.
@@ -98,7 +99,8 @@ class AppGraph(
     val commands = AppCommands()
 
     /** Takes every share and launcher entry the platform receives. */
-    val shareCoordinator = ShareCoordinator(appScope, session, starter, sharedDrafts, commands)
+    private val shareUse = ShareUse(session, publisher)
+    val shareCoordinator = ShareCoordinator(appScope, session, starter, sharedDrafts, commands, messages, shareUse)
 
     init {
         // Follows the session in the app's scope; nothing else needs to hold on to it.
@@ -113,7 +115,7 @@ class AppGraph(
     fun startPlaybackViewModel(key: Destination.StartPlayback, savedState: SavedStateHandle) =
         StartPlaybackViewModel(
             key.targetId, key.fixedTarget, key.fixedName, savedState, session, starter, key, radioAvailability,
-            stationPicker, radioStore, key.shareId, sharedDrafts,
+            stationPicker, radioStore, key.shareId, sharedDrafts, shareUse,
         )
 
     fun radioViewModel(savedState: SavedStateHandle, region: () -> String) =

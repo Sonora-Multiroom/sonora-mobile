@@ -236,7 +236,7 @@ commit.
 
 **Independent test**: quickstart rows 8, 9, 12, 18, 19, 22, 24 and 25.
 
-- [ ] T034 [P] [US2] Write `TEST/domain/DirectShareTest.kt` for `decideDirectShare(snapshot, key, link: SharedLink)`, every row of the data model's table:
+- [X] T034 [P] [US2] Write `TEST/domain/DirectShareTest.kt` for `decideDirectShare(snapshot, key, link: SharedLink)`, every row of the data model's table:
   - `snapshot == null` → Open, keeping the target when the key parsed;
   - key null → Open with no target;
   - target not in the snapshot → Open with no target;
@@ -246,8 +246,8 @@ commit.
   - an idle room or group → `StartNow(target, uri = LinkCheck.Valid.uri, names)`, where `names.source` is null and `names.target` is the name;
   - a muted idle room, or master mute on → StartNow;
   - busy (US3), each → Open with the target: a room with a playing, starting or paused route, or an announcement ([research R9](research.md#r9-idle-for-a-direct-share)); a room covered by a group route; a group one of whose rooms plays on its own; a group with its own route; the same link already playing there. A route that is `Stopped` does not make the target busy.
-- [ ] T035 [US2] Create `MAIN/domain/DirectShare.kt` with `DirectShareDecision` and `decideDirectShare`. The busy rule goes through `routesByRoom(snapshot)` from `MAIN/domain/PlaybackRules.kt`, the one place that decides what plays on a room (makes T034 pass)
-- [ ] T036 [US2] Extend `TEST/ui/session/ShareCoordinatorTest.kt` for a direct share:
+- [X] T035 [US2] Create `MAIN/domain/DirectShare.kt` with `DirectShareDecision` and `decideDirectShare`. The busy rule goes through `routesByRoom(snapshot)` from `MAIN/domain/PlaybackRules.kt`, the one place that decides what plays on a room (makes T034 pass)
+- [X] T036 [US2] Extend `TEST/ui/session/ShareCoordinatorTest.kt` for a direct share:
   - with no address (`SessionState.NoAddress`) → Open at once, without waiting 5 s, also when the share arrived while the state was still `Initial`;
   - the shortcut id is parsed against the address of the state that gave the snapshot, not the one current when the share arrived;
   - otherwise it waits for `awaitFreshSnapshot()` (at most 5 s) and **never calls `session.acquire()`**; with no screen holding the session (the app left at once) no read happens, the result is null, and the share opens Start Playback prefilled with nothing started;
@@ -257,7 +257,7 @@ commit.
   - two direct shares in a row → the second is decided only after the first's pending start clears, on a fresh snapshot of its own;
   - a screen start begins while the coordinator waits for the snapshot → it does not call `run` on that decision; it waits for the start to clear and decides again on a new snapshot. The same when `run` returns `Busy`;
   - an id for another hub → Open with no target.
-- [ ] T037 [US2] Add `val isHeld: Boolean` to `MAIN/ui/session/HubSession.kt` (true while at least one screen holds the session), with a test in `TEST/ui/session/HubSessionTest.kt`. Implement the direct-share path in `MAIN/ui/session/ShareCoordinator.kt`, and create `MAIN/ui/session/ShareUse.kt` (`record(target)` → `publisher?.reportUsed(shareTargetId(...))`; the store is added in T045). Make the start in a share-opened Start Playback call `ShareUse.record` too, with a test in `StartPlaybackViewModelTest` (makes T036 pass)
+- [X] T037 [US2] Add `val isHeld: Boolean` to `MAIN/ui/session/HubSession.kt` (true while at least one screen holds the session), with a test in `TEST/ui/session/HubSessionTest.kt`. Implement the direct-share path in `MAIN/ui/session/ShareCoordinator.kt`, and create `MAIN/ui/session/ShareUse.kt` (`record(target)` → `publisher?.reportUsed(shareTargetId(...))`; the store is added in T045). Make the start in a share-opened Start Playback call `ShareUse.record` too, with a test in `StartPlaybackViewModelTest` (makes T036 pass)
 
 ## Phase 7: User Story 3 - Share to a busy target, and confirm what will stop (P1)
 

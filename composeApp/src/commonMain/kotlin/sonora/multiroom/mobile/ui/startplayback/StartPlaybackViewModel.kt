@@ -28,6 +28,7 @@ import sonora.multiroom.mobile.ui.session.RadioOffer
 import sonora.multiroom.mobile.ui.session.StationPicker
 import sonora.multiroom.mobile.ui.session.SessionState
 import sonora.multiroom.mobile.ui.session.SharedDrafts
+import sonora.multiroom.mobile.ui.session.ShareUse
 import sonora.multiroom.mobile.ui.session.StartAttempt
 import sonora.multiroom.mobile.ui.radio.RadioText
 import sonora.multiroom.mobile.ui.startFailureMessage
@@ -65,6 +66,7 @@ class StartPlaybackViewModel(
     /** Set when a share opened the screen (MOB-011); its draft waits in [drafts]. */
     private val shareId: Long?,
     private val drafts: SharedDrafts,
+    private val shareUse: ShareUse,
 ) : ViewModel() {
     private val _state = MutableStateFlow(StartPlaybackUiState())
     val state: StateFlow<StartPlaybackUiState> = _state.asStateFlow()
@@ -377,6 +379,7 @@ class StartPlaybackViewModel(
         pendingNames = names
         forgetShareMessage()
         val origin = if (shareId != null) StartOrigin.Share else StartOrigin.StartPlayback
+        if (shareId != null) shareUse.record(target)
         starter.start(what, target, names, origin, owner)
     }
 

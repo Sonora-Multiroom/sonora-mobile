@@ -76,6 +76,9 @@ class HubSession(
         private set
 
     private var holders = 0
+
+    /** A visible screen holds the session. */
+    val isHeld: Boolean get() = holders > 0
     private var loop: Job? = null
 
     /** Waiting out [RELEASE_GRACE_MILLIS] after the last release, the loop still running. */

@@ -38,6 +38,11 @@ import sonora.multiroom.mobile.ui.session.PlaybackStarter
 import sonora.multiroom.mobile.ui.session.RadioAvailability
 import sonora.multiroom.mobile.ui.session.SharedDraft
 import sonora.multiroom.mobile.ui.session.SharedDrafts
+import sonora.multiroom.mobile.ui.session.ShareUse
+import sonora.multiroom.mobile.ui.session.FakeShareTargetPublisher
+import sonora.multiroom.mobile.domain.ShareTargetKey
+import sonora.multiroom.mobile.domain.hubKeyOf
+import sonora.multiroom.mobile.domain.shareTargetId
 import sonora.multiroom.mobile.ui.session.StartAttempt
 import sonora.multiroom.mobile.ui.StartFailure
 import sonora.multiroom.mobile.ui.session.StationPicker
@@ -87,6 +92,7 @@ class StartPlaybackViewModelTest {
         val store: InMemoryRadioStore,
         val addresses: InMemoryHubAddressStore,
         val drafts: SharedDrafts,
+        val publisher: FakeShareTargetPublisher,
     ) {
         val repo get() = factory.last
         val ui get() = vm.state.value
@@ -119,13 +125,16 @@ class StartPlaybackViewModelTest {
         script(factory.last)
         val availability = RadioAvailability(session, backgroundScope)
         val picker = StationPicker()
+        val publisher = FakeShareTargetPublisher()
         val vm = StartPlaybackViewModel(
             initialTargetId, fixedTarget, fixedName, handle, session, starter, SCREEN, availability, picker, store,
-            shareId, drafts,
+            shareId, drafts, ShareUse(session, publisher),
         )
         if (visible) vm.onVisible()
         runCurrent()
-        return Setup(vm, session, factory, starter, posted, handle, picker, availability, store, addresses, drafts)
+        return Setup(
+            vm, session, factory, starter, posted, handle, picker, availability, store, addresses, drafts, publisher,
+        )
     }
 
     private fun Setup.refresh(snapshot: HubSnapshot) {
@@ -438,6 +447,25 @@ class StartPlaybackViewModelTest {
         assertEquals(PlayLabel.PlayLink("Bedroom"), s.ui.playLabel)
         assertTrue(s.ui.playEnabled)
         assertTrue(s.repo.calls.none { it.name == "playLink" })
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun playOnAScreenAShareOpenedCountsAsAUseOfTheTarget() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom))
+        assertEquals(emptyList(), s.publisher.used)
+        s.vm.onPlay(); runCurrent()
+        assertEquals(listOf(shareTargetId(hubKeyOf(address), ShareTargetKey(bedroom))), s.publisher.used)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun playOnAScreenOpenedInTheAppCountsAsNoUse() = runViewModelTest {
+        val s = live(initialTargetId = "bedroom")
+        s.vm.onLinkPasted("https://x.org/a.mp3")
+        s.vm.onPlay(); runCurrent()
+        assertTrue(s.repo.calls.any { it.name == "playLink" })
+        assertEquals(emptyList(), s.publisher.used)
         s.vm.onHidden()
     }
 
