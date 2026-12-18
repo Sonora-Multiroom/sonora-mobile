@@ -9,7 +9,7 @@ are listed under "Development" when they affect contributors.
 ## [0.10.1-alpha] - Unreleased
 
 The app says why the hub refused a start or a move ([spec](specs/tiny/play-failure-reason.md),
-pull request to follow).
+[#28](https://github.com/Sonora-Multiroom/sonora-mobile/pull/28)).
 
 ### Changed
 
