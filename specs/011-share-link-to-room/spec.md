@@ -304,7 +304,8 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
 - **FR-001**: The app MUST appear in the Android share sheet for shared text, as *Sonora*.
 - **FR-002**: From shared text, the app MUST take the first `http` or `https` address, ending at the
   first space or line break, and drop trailing characters that close the sentence around it (`.`,
-  `,`, `;`, `:`, `)`, `]`, `}`). When the text contains no such address, the whole text (trimmed) is
+  `,`, `;`, `:`, and `)`, `]`, `}` when the address has no matching opening bracket, so
+  `…/wiki/Foo_(bar)` stays whole). When the text contains no such address, the whole text (trimmed) is
   used. The result then goes through MOB-003's link normalisation and validation unchanged. This is
   decided in one function, tested first.
 - **FR-003**: The link MUST be sent to the hub as shared, without rewriting: no removed tracking

@@ -10,9 +10,11 @@
 ```
 
 Expected: all green. The new tests cover every row of the tables in [data-model.md](data-model.md):
-link extraction, shortcut ids, offered targets, the share selection rows, the direct-share decision,
-the "Starting…" card and the starter's pending start, and `ShareTargetSync` publishing only on
-change (FR-021).
+link extraction, intent reading (a restored or Recents intent is ignored), shortcut ids, offered
+targets, the share selection rows and store, the direct-share decision, the "Starting…" card and the
+starter's pending start (owners, direct shares in a row), and `ShareTargetSync` publishing only on
+change (FR-021). A rename of a room on the hub is covered there too: the hub has no rename request,
+so it is not checked on the phone.
 
 ## 2. On-device checks (local session, real hub)
 
@@ -29,7 +31,8 @@ those apps send it:
 adb shell am start -a android.intent.action.SEND -t text/plain \
   --es android.intent.extra.TEXT "'Flickermood by Forss https://soundcloud.com/forss/flickermood'" \
   -n sonora.multiroom.mobile/.android.MainActivity
-# A direct share also needs --es android.intent.extra.shortcut.ID "<id>"; read the ids with
+# A direct share also needs --es android.intent.extra.shortcut.ID "'<id>'" (the inner quotes keep
+# the id one argument on the phone's shell); read the ids with
 adb shell dumpsys shortcut | grep -A3 sonora.multiroom.mobile
 ```
 
@@ -53,12 +56,16 @@ link. The user taps where the POCO refuses `input tap`.
 | 13 | In Start Playback choose `http://10.255.255.1/stream.mp3` and the idle room, Play, Close at once | "Starting…" card on Rooms, then the usual notice after ~10 s |
 | 14 | During row 13, open Start Playback again | "Starting link in <room>…" with link and room locked; Play disabled |
 | 15 | Settings → "Play from other apps": turn off every room except the test room and every group except the test group | The row shows "2 of N rooms and groups offered"; the share sheet offers only those two |
-| 16 | Turn the test room off in Settings → Rooms | It leaves the share sheet; on "Play from other apps" its switch stays on, dimmed, with "Off · not offered while off". Turn it on again: back in the sheet |
-| 17 | Rename a room on the hub (curl), open Sonora, open the share sheet | The new name; put the old name back |
-| 18 | Proxy `freeze` (MOB-010 `scripts/hub-proxy.py`), direct share to the test room | Nothing starts; Start Playback prefilled showing the hub as unreachable; the share sheet still lists the targets |
+| 16 | Turn the test room off in Settings → Rooms | It leaves the share sheet; on "Play from other apps" its switch stays on, dimmed, with "Off · not offered while off", and the row's count does not change. Turn it on again: back in the sheet |
+| 17 | Turn the test group off in Settings → Groups, then on | It leaves the share sheet and comes back, with its name; no other target moves (no republish on order alone) |
+| 18 | Start `scripts/hub-proxy.py` in `pass` mode and set it as the hub address. Open Sonora so it publishes the targets (the ids now carry the proxy's hub key; the test room is selected). Close Sonora, type `freeze`, direct share to the test room. Restore the hub address afterwards | Nothing starts; after ~5 s Start Playback opens prefilled with the link and the test room, showing the hub as unreachable; the share sheet still lists the targets |
 | 19 | Share twice quickly to two idle rooms | The second waits for the first start to finish; never two starts at once |
 | 20 | Long-press the Sonora icon on the launcher, tap a room | Start Playback with that room selected and an empty link |
 | 21 | Restart the app | The selection from row 15 is kept |
+| 22 | After row 8, stop the test route. Press Back until Sonora closes, then open it from Recents. Repeat after `am kill sonora.multiroom.mobile` with Sonora in the background | Rooms opens; nothing starts again (`/routes` shows no new route) |
+| 23 | Row 1 (share to Sonora), then rotate the phone on Start Playback | The link stays in the field; the screen does not reset |
+| 24 | Open Start Playback, direct share `http://10.255.255.1/stream.mp3` to the idle test room from the browser | Rooms with the "Starting…" card; after ~10 s Start Playback with that link, the room and the refusal message. The Start Playback opened before is not left with a stale "Starting…" line, and no notice appears |
+| 25 | Direct share `http://10.255.255.1/stream.mp3`, press Home at once, return after 15 s | Start Playback with the link, room and refusal message; no start was repeated |
 
-Record the build, the device and the evidence per row in `verification.md`. Rows 7 and 15–17 need
+Record the build, the device and the evidence per row in `verification.md`. Rows 7–12, 15–20 and 22–25 need
 Android 10 or later ([research R2](research.md#r2-direct-share-targets-are-sharing-shortcuts-api-29-and-later-only)).
