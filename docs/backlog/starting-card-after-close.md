@@ -1,6 +1,7 @@
 # Show a start that is still pending after Start Playback closes
 
-- **Status:** Proposed, not started. Written 2026-12-18.
+- **Status:** Part of MOB-011 ([spec](../../specs/011-share-link-to-room/spec.md), User Story 4):
+  the same card confirms a direct share. Written 2026-12-18.
 - **Origin:** the "Starting…" proposal of the former `play-failure-reason` item, which
   [the tinyspec](../../specs/tiny/play-failure-reason.md) left out.
 - **Depends on:** nothing.

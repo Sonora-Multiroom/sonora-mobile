@@ -1,6 +1,7 @@
 # Share a link to a room from YouTube, SoundCloud or any app
 
-- **Status:** Proposed, not started. Written 2026-10-05.
+- **Status:** Specified as MOB-011 ([spec](../../specs/011-share-link-to-room/spec.md)),
+  2026-12-18; the open questions below are answered there. Written 2026-10-05.
 - **Origin:** The previous Android app (`D:\projects-sonora\mobileapp`, plan
   `specs/plan-dynamicShareTargetsWithSettings.prompt.md`) let the user share a link from the
   YouTube or SoundCloud app straight to a speaker. This app can play a link only by copying it and
