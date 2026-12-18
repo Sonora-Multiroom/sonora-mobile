@@ -3,7 +3,7 @@
 - **Status:** Proposed, not started. Written 2026-12-13.
 - **Origin:** MOB-010, which leaves it out of scope; HUB-046 (API 0.1.38) reports why a playback ended.
 - **Depends on:** MOB-010 ([specs/010-hub-event-stream](../../specs/010-hub-event-stream/spec.md)): the
-  reason arrives only on the event stream. Related: [play-failure-reason.md](play-failure-reason.md)
+  reason arrives only on the event stream. Related: [play-failure-reason](../../specs/tiny/play-failure-reason.md)
   (a play or move the hub refuses, which is a different case).
 - **Effort:** Small.
 
