@@ -18,6 +18,17 @@ class SettingsNavigator {
     private val _openSheetRequested = MutableStateFlow(false)
     val openSheetRequested: StateFlow<Boolean> = _openSheetRequested.asStateFlow()
 
+    private val _dismissals = MutableStateFlow(0)
+
+    /** Counts requests to close what Settings has open over itself (MOB-011). */
+    val dismissals: StateFlow<Int> = _dismissals.asStateFlow()
+
+    /** A share is about to open over Settings: its sheet and confirmation go, as with Back. */
+    fun dismissOverlays() {
+        _openSheetRequested.value = false
+        _dismissals.value++
+    }
+
     fun select(tab: SettingsTab) {
         _tab.value = tab
     }

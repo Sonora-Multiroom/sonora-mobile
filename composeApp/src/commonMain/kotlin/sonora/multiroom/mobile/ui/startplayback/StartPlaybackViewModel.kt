@@ -26,6 +26,7 @@ import sonora.multiroom.mobile.ui.session.RadioAvailability
 import sonora.multiroom.mobile.ui.session.RadioOffer
 import sonora.multiroom.mobile.ui.session.StationPicker
 import sonora.multiroom.mobile.ui.session.SessionState
+import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.session.StartAttempt
 import sonora.multiroom.mobile.ui.radio.RadioText
 import sonora.multiroom.mobile.ui.startFailureMessage
@@ -60,6 +61,9 @@ class StartPlaybackViewModel(
     private val availability: RadioAvailability,
     private val picker: StationPicker,
     store: RadioStore,
+    /** Set when a share opened the screen (MOB-011); its draft waits in [drafts]. */
+    private val shareId: Long?,
+    private val drafts: SharedDrafts,
 ) : ViewModel() {
     private val _state = MutableStateFlow(StartPlaybackUiState())
     val state: StateFlow<StartPlaybackUiState> = _state.asStateFlow()
@@ -88,9 +92,14 @@ class StartPlaybackViewModel(
         if (fixedTarget != null && savedState.get<String>(FIXED_NAME_KEY) == null && fixedName != null) {
             savedState[FIXED_NAME_KEY] = fixedName
         }
+        if (shareId != null) takeSharedDraft(shareId)
+        val linkText = savedState.get<String>(LINK_KEY).orEmpty()
         _state.update {
             it.copy(
-                linkText = savedState.get<String>(LINK_KEY).orEmpty(),
+                linkText = linkText,
+                // Shared text that is no address says so at once, as a paste does.
+                linkMessageShown = shareId != null && checkLink(linkText) == LinkCheck.Invalid,
+                message = savedState.get<String>(SHARE_MESSAGE_KEY),
                 selectedSourceId = savedState.get<String>(SOURCE_KEY),
                 selectedTarget = fixedTarget ?: savedState.get<String>(TARGET_KEY)?.let(::decodeTarget),
                 changeSource = fixedTarget != null,
@@ -129,6 +138,26 @@ class StartPlaybackViewModel(
                 picker.consumePicked()
             }
         }
+    }
+
+    /**
+     * The first time, the draft moves into the saved state, which from then on is all there is; the
+     * opening preselection is skipped.
+     */
+    private fun takeSharedDraft(id: Long) {
+        drafts.take(id)?.let { draft ->
+            savedState[LINK_KEY] = draft.link
+            savedState[TARGET_KEY] = draft.target?.let(::encodeTarget)
+            savedState[SHARE_MESSAGE_KEY] = draft.message
+            savedState[EXIT_ON_CLOSE_KEY] = draft.exitOnClose
+            savedState[PRESELECTED_KEY] = true
+        }
+        if (savedState.get<Boolean>(EXIT_ON_CLOSE_KEY) == true) drafts.rememberExitOnClose(id)
+    }
+
+    /** The user moved on from the failed direct share: its message must not be restored. */
+    private fun forgetShareMessage() {
+        savedState[SHARE_MESSAGE_KEY] = null
     }
 
     // ---- Session -------------------------------------------------------------------------------
@@ -222,6 +251,7 @@ class StartPlaybackViewModel(
         _state.update { current ->
             if (current.starting || current.content?.sources?.any { it.id == id } != true) return@update current
             // At most one selection: a source clears the link (FR-005).
+            forgetShareMessage()
             clearStation()
             save(id, current.selectedTarget, "")
             derive(current.copy(selectedSourceId = id, linkText = "", linkMessageShown = false))
@@ -234,6 +264,7 @@ class StartPlaybackViewModel(
     fun onSelectStation(station: Station) {
         _state.update { current ->
             if (current.starting) return@update current
+            forgetShareMessage()
             rawStation = station
             savedState[STATION_KEY] = encodeStation(station)
             save(null, current.selectedTarget, "")
@@ -259,6 +290,7 @@ class StartPlaybackViewModel(
             if (current.starting || current.content?.targets?.any { it.target == target && it.selectable } != true) {
                 return@update current
             }
+            forgetShareMessage()
             save(current.selectedSourceId, target, current.linkText)
             derive(current.copy(selectedTarget = target))
         }
@@ -283,6 +315,7 @@ class StartPlaybackViewModel(
         _state.update { current ->
             if (current.starting) return@update current
             val check = checkLink(text)
+            if (text != current.linkText) forgetShareMessage()
             val sourceId = if (check == LinkCheck.Empty) current.selectedSourceId else null
             // The message appears on request and only for invalid text; it clears once the text is fine.
             val shown = check == LinkCheck.Invalid && (showMessage || current.linkMessageShown)
@@ -312,7 +345,9 @@ class StartPlaybackViewModel(
         }
         val names = StartNames(sourceName, targetName)
         pendingNames = names
-        starter.start(what, target, names, StartOrigin.StartPlayback, owner)
+        forgetShareMessage()
+        val origin = if (shareId != null) StartOrigin.Share else StartOrigin.StartPlayback
+        starter.start(what, target, names, origin, owner)
     }
 
     private fun onAttempt(attempt: StartAttempt?) {
@@ -346,7 +381,8 @@ class StartPlaybackViewModel(
     /** Close or Back. A start in flight carries on and reports to Rooms (research R9). */
     fun onClose() {
         starter.detach(owner)
-        _state.update { it.copy(exit = StartExit.Closed) }
+        val exit = if (savedState.get<Boolean>(EXIT_ON_CLOSE_KEY) == true) StartExit.ExitApp else StartExit.Closed
+        _state.update { it.copy(exit = exit) }
     }
 
     /** Foreground only: the screen calls this while it is visible (FR-002). */
@@ -387,6 +423,8 @@ class StartPlaybackViewModel(
         const val LINK_KEY = "link"
         const val PRESELECTED_KEY = "preselected"
         const val FIXED_NAME_KEY = "fixedName"
+        const val SHARE_MESSAGE_KEY = "shareMessage"
+        const val EXIT_ON_CLOSE_KEY = "exitOnClose"
 
         fun encodeTarget(t: Target): String = when (t) {
             is Target.Room -> "room:${t.id}"

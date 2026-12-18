@@ -21,6 +21,9 @@ sealed interface PlayLabel {
 sealed interface StartExit {
     data object Closed : StartExit
 
+    /** Leave the app: the share that opened this screen is what started it (MOB-011). */
+    data object ExitApp : StartExit
+
     /** Replace this screen with Now Playing for [routeId] (FR-015). */
     data class Started(val routeId: String, val startedAfterSeq: Long, val targetName: String) : StartExit
 }

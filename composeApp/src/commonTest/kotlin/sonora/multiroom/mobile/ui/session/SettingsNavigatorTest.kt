@@ -27,4 +27,14 @@ class SettingsNavigatorTest {
         nav.consumeSheetRequest()
         assertFalse(nav.openSheetRequested.value)
     }
+
+    @Test
+    fun dismissingOverlaysDropsAPendingSheetRequestAndTellsTheScreen() {
+        val nav = SettingsNavigator()
+        nav.openSheet()
+        val before = nav.dismissals.value
+        nav.dismissOverlays()
+        assertFalse(nav.openSheetRequested.value)
+        assertTrue(nav.dismissals.value > before)
+    }
 }

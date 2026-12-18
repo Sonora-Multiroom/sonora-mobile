@@ -55,6 +55,7 @@ fun StartPlaybackScreen(
     onStarted: (StartExit.Started) -> Unit,
     onOpenRadio: () -> Unit,
     onOpenSettings: () -> Unit,
+    onExitApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -75,6 +76,10 @@ fun StartPlaybackScreen(
             null -> Unit
             StartExit.Closed -> {
                 onClose()
+                viewModel.consumeExit()
+            }
+            StartExit.ExitApp -> {
+                onExitApp()
                 viewModel.consumeExit()
             }
             is StartExit.Started -> {

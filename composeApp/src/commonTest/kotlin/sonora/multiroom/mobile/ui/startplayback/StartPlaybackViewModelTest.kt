@@ -36,6 +36,8 @@ import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
 import sonora.multiroom.mobile.ui.session.PlaybackStarter
 import sonora.multiroom.mobile.ui.session.RadioAvailability
+import sonora.multiroom.mobile.ui.session.SharedDraft
+import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.session.StartAttempt
 import sonora.multiroom.mobile.ui.StartFailure
 import sonora.multiroom.mobile.ui.session.StationPicker
@@ -84,6 +86,7 @@ class StartPlaybackViewModelTest {
         val availability: RadioAvailability,
         val store: InMemoryRadioStore,
         val addresses: InMemoryHubAddressStore,
+        val drafts: SharedDrafts,
     ) {
         val repo get() = factory.last
         val ui get() = vm.state.value
@@ -98,6 +101,9 @@ class StartPlaybackViewModelTest {
         visible: Boolean = true,
         radio: Boolean = false,
         store: InMemoryRadioStore = InMemoryRadioStore(),
+        shared: SharedDraft? = null,
+        drafts: SharedDrafts = SharedDrafts(now = { 1L }),
+        shareId: Long? = shared?.let(drafts::put),
         script: (sonora.multiroom.mobile.ui.rooms.FakeRepository) -> Unit = {},
     ): Setup {
         val factory = FakeFactory { currentTime }
@@ -113,10 +119,13 @@ class StartPlaybackViewModelTest {
         script(factory.last)
         val availability = RadioAvailability(session, backgroundScope)
         val picker = StationPicker()
-        val vm = StartPlaybackViewModel(initialTargetId, fixedTarget, fixedName, handle, session, starter, SCREEN, availability, picker, store)
+        val vm = StartPlaybackViewModel(
+            initialTargetId, fixedTarget, fixedName, handle, session, starter, SCREEN, availability, picker, store,
+            shareId, drafts,
+        )
         if (visible) vm.onVisible()
         runCurrent()
-        return Setup(vm, session, factory, starter, posted, handle, picker, availability, store, addresses)
+        return Setup(vm, session, factory, starter, posted, handle, picker, availability, store, addresses, drafts)
     }
 
     private fun Setup.refresh(snapshot: HubSnapshot) {
@@ -397,6 +406,143 @@ class StartPlaybackViewModelTest {
         assertEquals(listOf("Couldn't start playback"), s.posted)
         assertNull(s.ui.message)
         s.vm.onHidden()
+    }
+
+    // ---- opened by a share (MOB-011) ------------------------------------------------------------
+
+    private fun draft(
+        link: String = "https://soundcloud.com/forss/flickermood",
+        target: Target? = null,
+        message: String? = null,
+        exitOnClose: Boolean = false,
+    ) = SharedDraft(link, target, message, exitOnClose)
+
+    private val playingInBedroom = Route("r1", "news", Target.Room("bedroom"), RouteStatus.Active, false, false, true)
+
+    @Test
+    fun aSharedLinkIsInTheFieldWithNoSourceAndNoTarget() = runViewModelTest {
+        val s = live(shared = draft())
+        assertEquals("https://soundcloud.com/forss/flickermood", s.ui.linkText)
+        assertNull(s.ui.selectedSourceId)
+        assertNull(s.ui.selectedTarget)
+        assertNull(s.ui.message)
+        assertFalse(s.ui.linkMessageShown)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSharedBusyTargetIsSelectedAndSaysWhatWillStop() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom), snapshot = snapshot(routes = listOf(playingInBedroom)))
+        assertEquals(bedroom, s.ui.selectedTarget)
+        assertIs<ConsequenceLine.WillStop>(s.ui.consequence?.line)
+        assertEquals(PlayLabel.PlayLink("Bedroom"), s.ui.playLabel)
+        assertTrue(s.ui.playEnabled)
+        assertTrue(s.repo.calls.none { it.name == "playLink" })
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSharedMessageShowsAsAStartFailureDoes() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom, message = "Couldn't reach that link"))
+        assertEquals("Couldn't reach that link", s.ui.message)
+        assertTrue(s.ui.playEnabled)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSharedTextThatIsNoAddressSaysSo() = runViewModelTest {
+        val s = live(shared = draft(link = "plain words"))
+        assertEquals("plain words", s.ui.linkText)
+        assertTrue(s.ui.linkMessageShown)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun theSharedDraftSurvivesANewViewModelOnTheSameSavedState() = runViewModelTest {
+        val handle = SavedStateHandle()
+        val drafts = SharedDrafts(now = { 1L })
+        val id = drafts.put(draft(target = bedroom, message = "Couldn't reach that link", exitOnClose = true))
+        live(handle = handle, drafts = drafts, shareId = id).vm.onHidden()
+        // Process death: the drafts are gone, the saved state is not.
+        val fresh = SharedDrafts(now = { 100L })
+        val again = live(handle = handle, drafts = fresh, shareId = id)
+        assertEquals("https://soundcloud.com/forss/flickermood", again.ui.linkText)
+        assertEquals(bedroom, again.ui.selectedTarget)
+        assertEquals("Couldn't reach that link", again.ui.message)
+        assertTrue(fresh.exitsOnClose(id))
+        again.vm.onHidden()
+    }
+
+    @Test
+    fun theDraftIsTakenOnce() = runViewModelTest {
+        val drafts = SharedDrafts(now = { 1L })
+        val id = drafts.put(draft())
+        live(drafts = drafts, shareId = id).vm.onHidden()
+        assertNull(drafts.take(id))
+    }
+
+    @Test
+    fun theMessageDoesNotComeBackOnceTheUserChangedSomething() = runViewModelTest {
+        val changes: List<Pair<String, Setup.() -> Unit>> = listOf(
+            "link" to { vm.onLinkChange("https://youtu.be/other") },
+            "source" to { vm.onSelectSource("jazz") },
+            "target" to { vm.onSelectTarget(Target.Room("kitchen")) },
+            "play" to { vm.onPlay() },
+        )
+        for ((what, change) in changes) {
+            val handle = SavedStateHandle()
+            val first = live(handle = handle, shared = draft(target = bedroom, message = "Couldn't reach that link"))
+            first.repo.startDelayMs = 100
+            first.change()
+            runCurrent()
+            first.vm.onHidden()
+            val again = live(handle = handle, shareId = 1L)
+            assertNull(again.ui.message, what)
+            again.vm.onHidden()
+        }
+    }
+
+    @Test
+    fun leavingTheLinkAsItIsKeepsTheMessageForARestore() = runViewModelTest {
+        val handle = SavedStateHandle()
+        val first = live(handle = handle, shared = draft(target = bedroom, message = "Couldn't reach that link"))
+        first.vm.onLinkFocusLost()
+        first.vm.onHidden()
+        val again = live(handle = handle, shareId = 1L)
+        assertEquals("Couldn't reach that link", again.ui.message)
+        again.vm.onHidden()
+    }
+
+    @Test
+    fun closeOnAShareThatStartedTheAppLeavesTheApp() = runViewModelTest {
+        val s = live(shared = draft(exitOnClose = true))
+        s.vm.onClose()
+        assertEquals(StartExit.ExitApp, s.ui.exit)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun closeOnAShareIntoTheRunningAppJustCloses() = runViewModelTest {
+        val s = live(shared = draft(exitOnClose = false))
+        s.vm.onClose()
+        assertEquals(StartExit.Closed, s.ui.exit)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aStartFromAShareSaysItCameFromAShare() = runViewModelTest {
+        val shared = live(shared = draft(target = bedroom))
+        shared.repo.startDelayMs = 100
+        shared.vm.onPlay(); runCurrent()
+        assertEquals(StartOrigin.Share, shared.starter.pending.value?.origin)
+        shared.vm.onHidden()
+
+        val opened = live()
+        opened.pickJazzInBedroom()
+        opened.repo.startDelayMs = 100
+        opened.vm.onPlay(); runCurrent()
+        assertEquals(StartOrigin.StartPlayback, opened.starter.pending.value?.origin)
+        opened.vm.onHidden()
     }
 
     // ---- saved state ----------------------------------------------------------------------------

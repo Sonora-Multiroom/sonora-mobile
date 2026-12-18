@@ -28,12 +28,15 @@ sealed interface Destination {
      * [targetId] is the room to preselect (Rooms' "Play in room"); null for "Play something".
      * [fixedTarget] is the addressed `Target.Room` or `Target.Group` of the Now Playing it was
      * opened from ("Change source…", MOB-008): there is no picker then. [fixedName] is the name
-     * Now Playing showed; it is not saved, the view model keeps it.
+     * Now Playing showed; it is not saved, the view model keeps it. [shareId] is set when a share
+     * opened the screen (MOB-011): its draft waits in `SharedDrafts`, and the id is saved, so the
+     * entry is the same one after a rotation.
      */
     data class StartPlayback(
         val targetId: String?,
         val fixedTarget: Target? = null,
         val fixedName: String? = null,
+        val shareId: Long? = null,
     ) : Destination
 }
 
@@ -62,6 +65,11 @@ class AppBackStack(initial: List<Destination> = listOf(Destination.Rooms)) {
     /** Swaps the top destination, e.g. Start Playback for the Now Playing it started. */
     fun replaceTop(destination: Destination) {
         stack[stack.lastIndex] = destination
+    }
+
+    /** A share's Start Playback: it takes the place of one already on top (MOB-011). */
+    fun openShared(destination: Destination.StartPlayback) {
+        if (top is Destination.StartPlayback) replaceTop(destination) else push(destination)
     }
 
     /** Removes the top two entries and pushes [destination]; the root is never removed. */
@@ -112,7 +120,7 @@ internal fun encodeDestination(d: Destination): String = when (d) {
     Destination.Settings -> "settings"
     Destination.Radio -> "radio"
     is Destination.NowPlaying -> "now:${d.routeId}"
-    is Destination.StartPlayback -> when (val t = d.fixedTarget) {
+    is Destination.StartPlayback -> if (d.shareId != null) "share:${d.shareId}" else when (val t = d.fixedTarget) {
         is Target.Room -> "change:room:${t.id}"
         is Target.Group -> "change:group:${t.id}"
         else -> if (d.targetId == null) "play" else "play:${d.targetId}"
@@ -127,6 +135,7 @@ internal fun decodeDestination(s: String): Destination? = when {
     s.startsWith("change:room:") -> Destination.StartPlayback(null, Target.Room(s.removePrefix("change:room:")))
     s.startsWith("change:group:") -> Destination.StartPlayback(null, Target.Group(s.removePrefix("change:group:")))
     s == "radio" -> Destination.Radio
+    s.startsWith("share:") -> s.removePrefix("share:").toLongOrNull()?.let { Destination.StartPlayback(null, shareId = it) }
     s == "play" -> Destination.StartPlayback(null)
     s.startsWith("play:") -> Destination.StartPlayback(s.removePrefix("play:"))
     else -> null

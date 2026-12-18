@@ -129,6 +129,14 @@ class SettingsViewModel(
     }
 
     init {
+        // Only requests made from now on: an earlier one closed nothing of this view model's.
+        val before = navigator.dismissals.value
+        viewModelScope.launch {
+            navigator.dismissals.filter { it != before }.collect {
+                onSheetClosed()
+                onConfirmCancel()
+            }
+        }
         viewModelScope.launch {
             actions.messages.collect { text -> local.update { it.copy(message = text) } }
         }

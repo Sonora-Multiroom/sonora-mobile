@@ -15,6 +15,7 @@ import sonora.multiroom.mobile.ui.nav.Destination
 import sonora.multiroom.mobile.ui.nowplaying.NowPlayingViewModel
 import sonora.multiroom.mobile.ui.radio.RadioViewModel
 import sonora.multiroom.mobile.ui.rooms.RoomsViewModel
+import sonora.multiroom.mobile.ui.session.AppCommands
 import sonora.multiroom.mobile.ui.session.AppMessages
 import sonora.multiroom.mobile.ui.session.HubSession
 import sonora.multiroom.mobile.ui.session.PlaybackStarter
@@ -23,6 +24,8 @@ import sonora.multiroom.mobile.ui.session.RecentStationTracker
 import sonora.multiroom.mobile.ui.session.StationPicker
 import sonora.multiroom.mobile.ui.session.SettingsActions
 import sonora.multiroom.mobile.ui.session.SettingsNavigator
+import sonora.multiroom.mobile.ui.session.ShareCoordinator
+import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.startplayback.StartPlaybackViewModel
 import sonora.multiroom.mobile.ui.settings.SettingsViewModel
 import androidx.datastore.core.DataStore
@@ -76,6 +79,15 @@ class AppGraph(
     /** Runs Settings' switch changes so they outlive the screen (research R5). */
     val settingsActions = SettingsActions(appScope, session, messages)
 
+    /** Drafts for the Start Playback a share opens (MOB-011). */
+    val sharedDrafts = SharedDrafts()
+
+    /** Navigation asked for from outside a screen. */
+    val commands = AppCommands()
+
+    /** Takes every share and launcher entry the platform receives. */
+    val shareCoordinator = ShareCoordinator(appScope, session, starter, sharedDrafts, commands)
+
     fun settingsViewModel() = SettingsViewModel(session, addressStore, settingsNavigator, settingsActions, repositoryFactory)
 
     fun nowPlayingViewModel(routeId: String, savedState: SavedStateHandle, startedAfterSeq: Long? = null, targetName: String? = null) =
@@ -84,7 +96,7 @@ class AppGraph(
     fun startPlaybackViewModel(key: Destination.StartPlayback, savedState: SavedStateHandle) =
         StartPlaybackViewModel(
             key.targetId, key.fixedTarget, key.fixedName, savedState, session, starter, key, radioAvailability,
-            stationPicker, radioStore,
+            stationPicker, radioStore, key.shareId, sharedDrafts,
         )
 
     fun radioViewModel(savedState: SavedStateHandle, region: () -> String) =

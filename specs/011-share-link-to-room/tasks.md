@@ -61,7 +61,7 @@ Start Playback consumes `Done`. A start with no screen would wedge it
 
 **Independent test**: quickstart rows 1–6 and 23.
 
-- [ ] T008 [P] [US1] Write `TEST/domain/SharedLinkTest.kt` for `extractSharedLink(text): SharedLink` ([data-model.md](data-model.md) table). `explicit` is true exactly when an `http(s)` address was found. Cover:
+- [X] T008 [P] [US1] Write `TEST/domain/SharedLinkTest.kt` for `extractSharedLink(text): SharedLink` ([data-model.md](data-model.md) table). `explicit` is true exactly when an `http(s)` address was found. Cover:
   - title then link → the link only;
   - several links → the first;
   - `HTTPS://` in any case;
@@ -72,8 +72,8 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   - no `http(s)` address (plain words, `youtu.be/abc`, an e-mail address) → the whole text, trimmed;
   - empty or blank → `""`;
   - nothing inside the address is rewritten (query and fragment kept).
-- [ ] T009 [US1] Create `MAIN/domain/SharedLink.kt` with `SharedLink(text, explicit)` and `extractSharedLink` (makes T008 pass)
-- [ ] T010 [P] [US1] Write `TEST/domain/ShareIntentTest.kt` for `readIncoming(IntentFields)` ([data-model.md](data-model.md) "Reading the intent"). The result is null when:
+- [X] T009 [US1] Create `MAIN/domain/SharedLink.kt` with `SharedLink(text, explicit)` and `extractSharedLink` (makes T008 pass)
+- [X] T010 [P] [US1] Write `TEST/domain/ShareIntentTest.kt` for `readIncoming(IntentFields)` ([data-model.md](data-model.md) "Reading the intent"). The result is null when:
   - `restored` is true;
   - `launchedFromHistory` is true;
   - the action is `MAIN`;
@@ -87,26 +87,26 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   - `VIEW` without the extra → null.
 
   Use string constants, not Android classes.
-- [ ] T011 [US1] Create `MAIN/domain/ShareIntent.kt` with `IntentFields`, `IncomingShare(text, shortcutId, coldStart, fromLauncher = false)` and `readIncoming` (makes T010 pass)
-- [ ] T012 [P] [US1] Write `TEST/ui/session/AppCommandsTest.kt`:
+- [X] T011 [US1] Create `MAIN/domain/ShareIntent.kt` with `IntentFields`, `IncomingShare(text, shortcutId, coldStart, fromLauncher = false)` and `readIncoming` (makes T010 pass)
+- [X] T012 [P] [US1] Write `TEST/ui/session/AppCommandsTest.kt`:
   - a command sent before anyone collects arrives once;
   - a second collector after the first one finished gets nothing old;
   - two commands arrive in order.
-- [ ] T013 [US1] Create `MAIN/ui/session/AppCommands.kt`: `sealed interface AppCommand { data object ShowRooms; data class OpenStartPlayback(val shareId: Long) }`, backed by `Channel<AppCommand>(Channel.BUFFERED)` and exposed as `val commands: Flow<AppCommand> = channel.receiveAsFlow()`, with `fun send(command)` using `trySend` (makes T012 pass)
-- [ ] T014 [P] [US1] Write `TEST/ui/session/SharedDraftsTest.kt` and extend `TEST/ui/nav/AppBackStackTest.kt`:
+- [X] T013 [US1] Create `MAIN/ui/session/AppCommands.kt`: `sealed interface AppCommand { data object ShowRooms; data class OpenStartPlayback(val shareId: Long) }`, backed by `Channel<AppCommand>(Channel.BUFFERED)` and exposed as `val commands: Flow<AppCommand> = channel.receiveAsFlow()`, with `fun send(command)` using `trySend` (makes T012 pass)
+- [X] T014 [P] [US1] Write `TEST/ui/session/SharedDraftsTest.kt` and extend `TEST/ui/nav/AppBackStackTest.kt`:
   - `SharedDrafts.put(draft)` returns increasing ids, the first one taken from the clock (milliseconds), so an id saved before process death is never handed out again;
   - `take(id)` returns the draft once;
   - `exitsOnClose(id)` keeps answering after `take`;
   - an unknown id gives null and false;
   - `encodeDestination(StartPlayback(null, shareId = 7))` is `share:7`, and decoding it gives an **equal** destination;
   - `AppBackStack.openShared(d)` replaces a `StartPlayback` on top, and pushes `d` on top of anything else.
-- [ ] T015 [US1] Create `MAIN/ui/session/SharedDrafts.kt` with `SharedDraft(link, target, message, exitOnClose)` (data model) and the store. In `MAIN/ui/nav/Destinations.kt`:
+- [X] T015 [US1] Create `MAIN/ui/session/SharedDrafts.kt` with `SharedDraft(link, target, message, exitOnClose)` (data model) and the store. In `MAIN/ui/nav/Destinations.kt`:
   - give `StartPlayback` a `shareId: Long? = null`;
   - encode it as `share:<n>`, before the other `StartPlayback` cases;
   - add `AppBackStack.openShared`.
 
   This makes T014 pass ([research R10](research.md#r10-start-playback-opened-by-a-share-and-while-a-start-is-pending)).
-- [ ] T016 [US1] Extend `TEST/ui/startplayback/StartPlaybackViewModelTest.kt` for a shared draft:
+- [X] T016 [US1] Extend `TEST/ui/startplayback/StartPlaybackViewModelTest.kt` for a shared draft:
   - the link is in the field, with no source and no target. With a target, it is selected and the "will stop" line shows for a busy one. A `message` shows as the start failure does today;
   - an invalid text shows "Enter a web address (https://…)";
   - the draft survives a new view model built on the same `SavedStateHandle` (rotation);
@@ -114,27 +114,27 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   - the message is removed from the saved state once the user changes the link, source or target, or taps Play, so it does not come back after process death;
   - `exitOnClose` makes Close report `StartExit.ExitApp`;
   - a share-opened screen passes origin `Share`, and others pass `StartPlayback`.
-- [ ] T017 [US1] Implement the draft in `MAIN/ui/startplayback/StartPlaybackViewModel.kt`:
+- [X] T017 [US1] Implement the draft in `MAIN/ui/startplayback/StartPlaybackViewModel.kt`:
   - the constructor takes `shareId: Long?` and `SharedDrafts`;
   - on first creation it moves the draft's link, target and message into its `SavedStateHandle` keys (`LINK_KEY`, `TARGET_KEY`, a new `SHARE_MESSAGE_KEY`), and skips the preselection;
   - add `StartExit.ExitApp`.
 
   In `MAIN/AppGraph.kt` create `SharedDrafts` and `AppCommands` and pass them in. In `MAIN/ui/nav/AppNavigation.kt`, pass `key.shareId`. On `ExitApp`, and on system Back when the top is a `StartPlayback` whose `shareId` `exitsOnClose`, call `onExit` (makes T016 pass).
-- [ ] T018 [US1] Write `TEST/ui/session/ShareCoordinatorTest.kt` for a share without a target:
+- [X] T018 [US1] Write `TEST/ui/session/ShareCoordinatorTest.kt` for a share without a target:
   - `OpenStartPlayback` comes with a draft holding the extracted link and `exitOnClose = coldStart`;
   - a share sent while `starter.pending != null` waits, and is handled once it clears;
   - a share sent while `session.state` is `Initial` waits until the address is known;
   - a newer waiting share replaces an older waiting one;
   - nothing is sent to the hub.
-- [ ] T019 [US1] Create `MAIN/ui/session/ShareCoordinator.kt`, app-scoped, with `fun receive(share: IncomingShare)`. Shares are handled one at a time, each after `starter.pending` is null, and after `session.state` is no longer `Initial` ([research R8](research.md#r8-the-share-coordinator-decides-navigates-and-reports-use)). For no shortcut id, put a draft in `SharedDrafts` and send `OpenStartPlayback(id)`. A shortcut id is treated as no target until T030 and T037. Wire it in `MAIN/AppGraph.kt` (makes T018 pass)
-- [ ] T020 [US1] Write and pass `TEST/ui/session/SettingsNavigatorTest.kt` / `TEST/ui/settings/SettingsViewModelTest.kt` cases for `SettingsNavigator.dismissOverlays()`:
+- [X] T019 [US1] Create `MAIN/ui/session/ShareCoordinator.kt`, app-scoped, with `fun receive(share: IncomingShare)`. Shares are handled one at a time, each after `starter.pending` is null, and after `session.state` is no longer `Initial` ([research R8](research.md#r8-the-share-coordinator-decides-navigates-and-reports-use)). For no shortcut id, put a draft in `SharedDrafts` and send `OpenStartPlayback(id)`. A shortcut id is treated as no target until T030 and T037. Wire it in `MAIN/AppGraph.kt` (makes T018 pass)
+- [X] T020 [US1] Write and pass `TEST/ui/session/SettingsNavigatorTest.kt` / `TEST/ui/settings/SettingsViewModelTest.kt` cases for `SettingsNavigator.dismissOverlays()`:
   - an open hub-address sheet closes without saving;
   - an open confirmation is cancelled as Back would.
 
   Implement them in `MAIN/ui/session/SettingsNavigator.kt` and `MAIN/ui/settings/SettingsViewModel.kt`. In `MAIN/ui/nav/AppNavigation.kt`, collect `graph.commands.commands` in a `LaunchedEffect(Unit)`:
   - `OpenStartPlayback` → `dismissOverlays()`, then `backStack.openShared(Destination.StartPlayback(null, shareId = id))`;
   - `ShowRooms` → `backStack.selectTab(Destination.Rooms)`.
-- [ ] T021 [US1] Android entry ([contract](contracts/android-share.md)):
+- [X] T021 [US1] Android entry ([contract](contracts/android-share.md)):
   - In `androidApp/src/main/AndroidManifest.xml`, give `MainActivity` `android:launchMode="singleTask"` and an intent filter for `android.intent.action.SEND`, category `DEFAULT`, `mimeType="text/plain"`.
   - In `DROID/MainActivity.kt`, `onCreate` fills `IntentFields` from `intent` with `restored = savedInstanceState != null`, `coldStart = true` and `launchedFromHistory` from `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`. `onNewIntent` does the same with `restored = false` and `coldStart = false`. Text is read with `getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()`, the shortcut id with `getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID)` (the compat constant, which needs no API check on minSdk 26; only API 29+ sends it).
   - Any non-null `readIncoming(...)` goes to `graph.shareCoordinator.receive`.

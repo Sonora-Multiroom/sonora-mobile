@@ -80,6 +80,35 @@ class SettingsViewModelTest {
         return Setup(vm, session, factory, store, navigator, actions)
     }
 
+    // ---- A share arrives (MOB-011) ----------------------------------------------------------
+
+    @Test
+    fun aShareClosesTheAddressSheetWithoutSaving() = runViewModelTest {
+        val s = setup()
+        s.vm.onVisible()
+        s.vm.onHubRowTapped()
+        s.vm.onDraftChange("http://other:8080")
+        runCurrent()
+        s.navigator.dismissOverlays()
+        runCurrent()
+        assertNull(s.state.sheet)
+        assertEquals(hub, s.store.address.first())
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aShareCancelsAnOpenConfirmation() = runViewModelTest {
+        val s = live(hubSnapshot(routes = listOf(route("r1", "radio", Target.Room("office")))))
+        s.vm.onToggle(ItemKey(ItemKind.Room, "office"), "Office", false)
+        runCurrent()
+        assertNotNull(s.state.confirm)
+        s.navigator.dismissOverlays()
+        runCurrent()
+        assertNull(s.state.confirm)
+        assertTrue(s.repo.calls.none { it.name == "setRoomEnabled" })
+        s.vm.onHidden()
+    }
+
     // ---- Visibility, hub row and tab --------------------------------------------------------
 
     @Test
