@@ -470,6 +470,27 @@ class StartPlaybackViewModelTest {
     }
 
     @Test
+    fun aSharedLinkThatAlreadyPlaysThereSaysWhatWillStopAsAPastedOneDoes() = runViewModelTest {
+        val link = "https://soundcloud.com/forss/flickermood"
+        val input = Source("shared", "Flickermood", link, SourceOrigin.Runtime, true, true, SourceKind.Link)
+        val base = snapshot(routes = listOf(playingInBedroom.copy(inputId = "shared")))
+        val s = live(shared = draft(target = bedroom), snapshot = base.copy(sources = base.sources + input))
+        assertIs<ConsequenceLine.WillStop>(s.ui.consequence?.line)
+        assertTrue(s.repo.calls.none { it.name == "playLink" })
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun choosingWhatAlreadyPlaysInTheSharedTargetOffersNoStart() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom), snapshot = snapshot(routes = listOf(playingInBedroom)))
+        s.vm.onSelectSource("news"); runCurrent()
+        assertIs<ConsequenceLine.AlreadyPlaying>(s.ui.consequence?.line)
+        assertFalse(s.ui.playEnabled)
+        assertTrue(s.repo.calls.none { it.name == "startSource" })
+        s.vm.onHidden()
+    }
+
+    @Test
     fun aSharedMessageShowsAsAStartFailureDoes() = runViewModelTest {
         val s = live(shared = draft(target = bedroom, message = "Couldn't reach that link"))
         assertEquals("Couldn't reach that link", s.ui.message)

@@ -347,4 +347,62 @@ class ShareCoordinatorTest {
         assertEquals(emptyList(), s.starts)
         s.session.release()
     }
+
+    // ---- A direct share that must be confirmed ---------------------------------------------------
+
+    private fun TestScope.confirmed(s: Setup, text: String = "Title $url", cold: Boolean): SharedDraft {
+        s.coordinator.receive(direct(text = text, cold = cold)); runCurrent()
+        advanceTimeBy(5_001); runCurrent()
+        assertEquals(emptyList(), s.starts, "nothing is sent")
+        assertEquals(1, s.commands.size, "only Start Playback is asked for")
+        assertEquals(emptyList(), s.publisher.used)
+        return s.draft()
+    }
+
+    @Test
+    fun aBusyTargetOpensStartPlaybackForItAndSendsNothing() = runTest {
+        for (cold in listOf(false, true)) {
+            val s = held(busySnapshot())
+            assertEquals(SharedDraft(url, bedroom, null, exitOnClose = cold), confirmed(s, cold = cold))
+            s.session.release()
+        }
+    }
+
+    @Test
+    fun aTargetThatIsGoneOrCannotPlayOpensStartPlaybackWithNoTarget() = runTest {
+        val gone = snapshot().copy(rooms = emptyList())
+        val off = snapshot().copy(rooms = listOf(room("bedroom", "Bedroom").copy(enabled = false)))
+        for (hub in listOf(gone, off)) {
+            val s = held(hub)
+            assertEquals(SharedDraft(url, null, null, exitOnClose = true), confirmed(s, cold = true))
+            s.session.release()
+        }
+    }
+
+    @Test
+    fun textWithoutAnAddressOpensStartPlaybackForTheTarget() = runTest {
+        val s = held()
+        assertEquals(SharedDraft("Despacito", bedroom, null, exitOnClose = true), confirmed(s, "Despacito", cold = true))
+        s.session.release()
+    }
+
+    @Test
+    fun aHubThatCannotBeReadOpensStartPlaybackForTheTarget() = runTest {
+        val s = setup()
+        s.repo.snapshotResult = { HubResult.Err(HubError.Unexpected) }
+        s.session.acquire(); runCurrent()
+        assertEquals(SharedDraft(url, bedroom, null, exitOnClose = true), confirmed(s, cold = true))
+        s.session.release()
+    }
+
+    @Test
+    fun tenSharesToABusyRoomSendNothingToTheHub() = runTest {
+        val s = held(busySnapshot())
+        repeat(10) {
+            s.coordinator.receive(direct()); runCurrent()
+        }
+        assertEquals(10, s.commands.filterIsInstance<AppCommand.OpenStartPlayback>().size)
+        assertEquals(emptyList(), s.actions)
+        s.session.release()
+    }
 }

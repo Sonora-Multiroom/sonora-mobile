@@ -266,9 +266,9 @@ leads back where the share came from.
 
 **Independent test**: quickstart rows 10 and 11.
 
-- [ ] T038 [US3] Add to `TEST/ui/session/ShareCoordinatorTest.kt`: every `OpenStartPlayback` decision (busy, gone, cannot play, not explicit, state unreadable) sends a draft with the link's `text`, the target as decided and `exitOnClose = coldStart` (FR-005), and never calls `starter.run`; ten busy shares in a row send nothing to the hub (SC-003)
-- [ ] T039 [US3] Make T038 pass in `MAIN/ui/session/ShareCoordinator.kt`
-- [ ] T040 [US3] Add a `StartPlaybackViewModelTest` case: a draft with a busy target shows the "will stop" line, or "<source> is already playing in <target>"; nothing is sent until Play. Fix the view model if it fails
+- [X] T038 [US3] Add to `TEST/ui/session/ShareCoordinatorTest.kt`: every `OpenStartPlayback` decision (busy, gone, cannot play, not explicit, state unreadable) sends a draft with the link's `text`, the target as decided and `exitOnClose = coldStart` (FR-005), and never calls `starter.run`; ten busy shares in a row send nothing to the hub (SC-003)
+- [X] T039 [US3] Make T038 pass in `MAIN/ui/session/ShareCoordinator.kt`
+- [X] T040 [US3] Add a `StartPlaybackViewModelTest` case: a draft with a busy target shows the "will stop" line, or "<source> is already playing in <target>"; nothing is sent until Play. Fix the view model if it fails
 
 **Checkpoint**: US2 and US3 together are shippable; quickstart rows 8–12 and 18–19.
 
