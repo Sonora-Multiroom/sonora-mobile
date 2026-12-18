@@ -311,16 +311,16 @@ leads back where the share came from.
 
 ## Phase 9: Polish
 
-- [ ] T048 [P] Update `AGENTS.md`:
+- [X] T048 [P] Update `AGENTS.md`:
   - "Project layout": `ui/sharetargets/`, plus `ShareCoordinator`, `ShareTargetSync`, `AppCommands`, `SharedDrafts` and `ShareUse` in `ui/session/`;
   - "Endpoints per screen": a direct share uses the Rooms reads and `POST /api/v2/play`, and "Play from other apps" calls nothing;
   - "Agreed details": the "Starting…" card, and the "Play from other apps" row.
-- [ ] T049 [P] Add `## [0.11.0-alpha] - Unreleased` to `CHANGELOG.md`, with a link to `specs/011-share-link-to-room/`:
+- [X] T049 [P] Add `## [0.11.0-alpha] - Unreleased` to `CHANGELOG.md`, with a link to `specs/011-share-link-to-room/`:
   - share a link from any app to Sonora;
   - direct share to a room or group on Android 10+, starting at once when it is idle;
   - a "Starting…" card for every start still waiting;
   - "Play from other apps" in Settings.
-- [ ] T050 [P] Delete `docs/backlog/share-link-to-room.md` and `docs/backlog/starting-card-after-close.md` and their rows in `docs/backlog/INDEX.md`. Drop or retarget the links to them in `spec.md`. In `docs/backlog/playback-shortcuts.md`, answer Open question 5 with how MOB-011 publishes shortcuts (dynamic, share-target category, launcher entries open Start Playback)
+- [X] T050 [P] Delete `docs/backlog/share-link-to-room.md` and `docs/backlog/starting-card-after-close.md` and their rows in `docs/backlog/INDEX.md`. Drop or retarget the links to them in `spec.md`. In `docs/backlog/playback-shortcuts.md`, answer Open question 5 with how MOB-011 publishes shortcuts (dynamic, share-target category, launcher entries open Start Playback)
 - [ ] T051 Run `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest :composeApp:allTests :composeApp:check`, read its own exit code, and fix what fails. Run it again after any later code change
 - [ ] T052 (local) Run [quickstart.md](quickstart.md) §2 on the POCO against the real hub, following AGENTS.md "On-device verification". Record the build, device and evidence per row in `specs/011-share-link-to-room/verification.md`. Row 10 runs ten times (SC-003). Note how many targets the POCO's share sheet shows, and whether `route.created` arrived before the `/play` answer (proxy log)
 - [ ] T053 Update `docs/testing/full-app-test.md` for this feature, as its "Keeping this script current" says:

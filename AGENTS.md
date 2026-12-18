@@ -39,6 +39,14 @@ composeApp/
                                        #   radio, asked when Start Playback opens), StationPicker
                                        #   (hands a chosen station back), RecentStationTracker
                                        #   (a station listened to for 30 s becomes "recent").
+                                       #   Sharing (MOB-011): ShareCoordinator (acts on what another
+                                       #   app shares; never holds the session), ShareTargetSync
+                                       #   (publishes the share sheet's rooms and groups),
+                                       #   AppCommands (navigation asked for outside a screen),
+                                       #   SharedDrafts (what a share puts into Start Playback),
+                                       #   ShareUse (a share target was used).
+    .../ui/sharetargets/               # "Play from other apps": which rooms and groups the share
+                                       #   sheet offers
     .../ui/radio/                      # the radio screen: search by name, filter chips and sheets,
                                        #   recent stations, RadioViewModel, FilterSheet
   src/commonMain/composeResources/font # sora.ttf, dm_sans.ttf (already committed, variable fonts)
@@ -209,6 +217,8 @@ Record the build (CI build number and commit), the device and each row's evidenc
 | Start playback (configured source) | `POST /api/v2/routes` `{inputId, targetId, targetType}` |
 | Move to room | `POST /api/v2/routes/{routeId}/transfer` `{targetId, targetType}`, only when `transferable` and the route is Playing (never while Paused: the hub's behaviour is unchecked). Since API 0.1.22 the response is the same route with the same `routeId`; before 0.1.22 it was a new route. Follow the returned id either way |
 | Radio (MOB-009) | `GET /api/radio/stations` (search, 50 per page, never past offset 10,000), `/countries`, `/languages`, `/tags`: the four read-only radio requests, on a 6 s client because the hub bounds them at 5 s. A station is started by `POST /api/v2/play` with the station's `radiobrowser://<uuid>` address. Never `GET /api/radio/stations/{uuid}` |
+| Share from another app (MOB-011) | A direct share to an idle room or group: the Rooms reads, then `POST /api/v2/play`. A share to the app itself and a launcher entry only open Start Playback |
+| Play from other apps (MOB-011) | None of its own: it lists what the Rooms reads returned, and the choice stays on the phone |
 | Settings | `PUT /api/v2/{outputs,groups,inputs}/{id}/enabled` `{enabled}`, `DELETE /api/v2/inputs/{id}`, `GET /api/v2/extensions` (every 2.5 s while the Extensions tab is open, because the stream does not carry extension states, and when Start Playback opens, to know whether the hub offers radio), `GET /api/v2/outputs?includeDisabled=true` (the "Test connection" check of a drafted hub address) |
 
 `targetType` is `SINGLE_OUTPUT` or `OUTPUT_GROUP`.
@@ -311,6 +321,11 @@ Agreed details — keep them:
 - The change-source action is labelled **"Change source…"**; it opens Start Playback for the
   playback's own room or group, with no target picker.
 - Starting playback on a busy target shows what will stop ("Radio Paradise will stop in Bedroom").
+  A share from another app never replaces what plays: it starts at once only on an idle target.
+- A start the hub has not answered yet shows on Rooms as a **"Starting…" card**, whatever started
+  it (MOB-011), and no other start is sent meanwhile.
+- Settings has a **"Play from other apps"** row under the Hub row; its screen has one switch per room
+  and group for what the share sheet offers (Android 10 and later).
 
 ## Workflow
 

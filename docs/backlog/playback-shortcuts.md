@@ -56,7 +56,7 @@ on the main screen; one tap starts it.
   message shows, and the volume is not rolled back (Open question 8).
 - **Busy target.** Tapping a shortcut whose target is busy must not silently replace what plays
   there (the 003 "will stop" rule). Either ask first ("Radio Paradise will stop in Bedroom") or open
-  Start Playback with source and target prefilled, as [Share a link to a room](share-link-to-room.md)
+  Start Playback with source and target prefilled, as [MOB-011](../../specs/011-share-link-to-room/spec.md)
   proposes for busy targets (the app has no share item yet). Already playing the same source on the
   same target: Play is disabled with "<source> is already playing in <target>", as in 003, and nothing
   starts. Opening Now Playing instead would change 003's rule, so it needs a decision first.
@@ -93,8 +93,11 @@ on the main screen; one tap starts it.
 4. **After a start:** open Now Playing (as 003 does) or stay on the main screen with a short
    message, so several shortcuts can be tapped in a row?
 5. **Android launcher shortcuts.** Also publish them as home-screen / long-press shortcuts
-   (`ShortcutManagerCompat`), so a start does not even need the app open? Shares the publishing
-   code with [Share a link to a room](share-link-to-room.md).
+   (`ShortcutManagerCompat`), so a start does not even need the app open? MOB-011
+   ([spec](../../specs/011-share-link-to-room/spec.md)) publishes the rooms and groups of the share sheet as
+   dynamic shortcuts with a share-target category; on Android they also appear in the launcher's
+   long-press menu, where a tap opens Start Playback for that room. Playback shortcuts would share
+   the per-app maximum with them.
 6. **Several rooms.** Should a shortcut be able to start on several targets at once?
 7. **Volume on a group.** The group volume pill shows the loudest member, and dragging it scales
    every member by the same ratio. A saved group volume could work the same way: the loudest
@@ -106,6 +109,6 @@ on the main screen; one tap starts it.
    creation form show "not set" next to a value: a switch plus the volume pill, or a pill with a
    "Keep current" state?
 
-Related: [Share a link to a room](share-link-to-room.md) (same busy-target rule, possible shared
+Related: [MOB-011](../../specs/011-share-link-to-room/spec.md) (same busy-target rule, possible shared
 launcher-shortcut code), [Rooms with several playbacks](rooms-with-several-playbacks.md) (what
 "busy" means once a room can carry several routes).

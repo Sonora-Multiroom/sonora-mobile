@@ -2,7 +2,8 @@
 
 Decisions for the plan. Each records what was chosen, why, and what else was considered. Sources are
 the repository (read 2026-12-18), the previous Android app as described in
-[the backlog item](../../docs/backlog/share-link-to-room.md), and the Android documentation linked
+the backlog item
+`docs/backlog/share-link-to-room.md` (deleted when this feature shipped it), and the Android documentation linked
 below.
 
 ## R0. What the previous app did, and where this plan differs

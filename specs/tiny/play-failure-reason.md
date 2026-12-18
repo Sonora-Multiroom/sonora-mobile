@@ -47,7 +47,7 @@ From the backlog item `play-failure-reason`, removed by this change.
 
 Out of scope: a "Starting…" card on Rooms (Start Playback's button already shows "Starting…";
 what a closed screen leaves out is in the backlog item
-[starting-card-after-close](../../docs/backlog/starting-card-after-close.md)), the link reasons for a
+`starting-card-after-close`, since specified in [MOB-011](../011-share-link-to-room/spec.md)), the link reasons for a
 source picked from the list
 ([source-start-link-reasons](../../docs/backlog/source-start-link-reasons.md)), and reasons for stop,
 pause, volume and mute.
