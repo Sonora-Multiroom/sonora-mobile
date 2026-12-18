@@ -29,6 +29,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -88,6 +89,8 @@ class SettingsViewModel(
     /** The count on the "Play from other apps" row; null while no rooms or groups are known. */
     private val offered = offeredContent(session, selections)
         .map { content -> content?.takeIf { it.total > 0 }?.let { OfferedCount(it.selectedCount, it.total) } }
+        // The rest of the screen does not wait for the stored selection to be read.
+        .onStart { emit(null) }
 
     val state: StateFlow<SettingsUiState> =
         combine(

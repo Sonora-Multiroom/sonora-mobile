@@ -20,6 +20,7 @@ import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.ui.StartFailure
 import sonora.multiroom.mobile.ui.rooms.FakeFactory
 import sonora.multiroom.mobile.ui.startFailureMessage
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ShareCoordinatorTest {
     private val address = HubAddress("http://hub:8080")
     private val bedroom = Target.Room("bedroom")

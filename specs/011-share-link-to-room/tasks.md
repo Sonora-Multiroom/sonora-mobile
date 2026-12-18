@@ -321,7 +321,7 @@ leads back where the share came from.
   - a "Starting…" card for every start still waiting;
   - "Play from other apps" in Settings.
 - [X] T050 [P] Delete `docs/backlog/share-link-to-room.md` and `docs/backlog/starting-card-after-close.md` and their rows in `docs/backlog/INDEX.md`. Drop or retarget the links to them in `spec.md`. In `docs/backlog/playback-shortcuts.md`, answer Open question 5 with how MOB-011 publishes shortcuts (dynamic, share-target category, launcher entries open Start Playback)
-- [ ] T051 Run `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest :composeApp:allTests :composeApp:check`, read its own exit code, and fix what fails. Run it again after any later code change
+- [X] T051 Run `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest :composeApp:allTests :composeApp:check`, read its own exit code, and fix what fails. Run it again after any later code change
 - [ ] T052 (local) Run [quickstart.md](quickstart.md) §2 on the POCO against the real hub, following AGENTS.md "On-device verification". Record the build, device and evidence per row in `specs/011-share-link-to-room/verification.md`. Row 10 runs ten times (SC-003). Note how many targets the POCO's share sheet shows, and whether `route.created` arrived before the `/play` answer (proxy log)
 - [X] T053 Update `docs/testing/full-app-test.md` for this feature, as its "Keeping this script current" says:
   - add a section `## SH. Sharing` after `ST`, with a row for each of quickstart §2 rows 1, 3, 5–12 and 14–25, and their fixtures (the proxy for row 18, the refused address `http://10.255.255.1/stream.mp3` for 12, 13, 24 and 25);
