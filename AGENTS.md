@@ -182,12 +182,14 @@ Record the build (CI build number and commit), the device and each row's evidenc
   refreshed; keep only present-tense rules in this file.
 - The app never sends a `joinMode` or a `chime` on a start.
 - A refusal answers 409 with `ErrorResponse.reason`, and a link the hub cannot resolve 422 with
-  one. The app has a message of its own for each reason a start or a move can get (the constants in
-  `RefusalReason`, the copy in `ui/Messages.kt`); the "turned off" ones also refresh, as do
-  `STOPPED_BY_COMMAND` and `ROUTE_ENDED` on a start. It retries only a move refused as
-  `ROUTE_CHANGING_OUTPUTS`, once after 1 s (it clears by itself while a room rejoins a group route).
-  An unknown reason gets the generic message, never the hub's `detail`. A station keeps "Couldn't
-  start <station>" for the link reasons.
+  one. The app has a message of its own for each 409 reason a start or a move can get, and for each
+  422 reason a link start can get (the constants in `RefusalReason`, the copy in `ui/Messages.kt`);
+  the "turned off" ones also refresh, as do `STOPPED_BY_COMMAND` and `ROUTE_ENDED` on a start. It
+  retries only a move refused as `ROUTE_CHANGING_OUTPUTS`, once after 1 s (it clears by itself while
+  a room rejoins a group route). An unknown reason gets the generic message, never the hub's
+  `detail`. A station keeps "Couldn't start <station>" for the link reasons, and a source picked
+  from the list gets the generic message for them
+  ([backlog](docs/backlog/source-start-link-reasons.md)).
 - Generate a Kotlin multiplatform client (Ktor + kotlinx.serialization) from it at build time,
   e.g. OpenAPI Generator `kotlin` with `library=multiplatform`. Do not commit generated code. Wrap
   it behind a small hand-written repository interface so screens never touch generated types.

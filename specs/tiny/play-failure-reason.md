@@ -45,8 +45,12 @@ From the backlog item `play-failure-reason`, removed by this change.
 6. A station start keeps "Couldn't start <station>" for the reasons in requirement 1.
 7. A start refused with `STOPPED_BY_COMMAND` or `ROUTE_ENDED` also refreshes the state.
 
-Out of scope: a "Starting…" card on Rooms (Start Playback's button already shows "Starting…"), and
-reasons for stop, pause, volume and mute.
+Out of scope: a "Starting…" card on Rooms (Start Playback's button already shows "Starting…";
+what a closed screen leaves out is in the backlog item
+[starting-card-after-close](../../docs/backlog/starting-card-after-close.md)), the link reasons for a
+source picked from the list
+([source-start-link-reasons](../../docs/backlog/source-start-link-reasons.md)), and reasons for stop,
+pause, volume and mute.
 The link reasons come before the status mapping, which stays for hubs that send no reason.
 
 ## Constitution Check
@@ -90,6 +94,10 @@ at volume 1.
 | `https://soundcloud.com/forss` | `UNSUPPORTED_RESOURCE` | "The hub can't play this kind of link" | Pass |
 | `https://example.com/` | none | "The hub couldn't play this link" (generic) | Pass |
 | `https://youtube.com/watch?v=aaaaaaaaaaa` | `UPSTREAM_PROTOCOL_ERROR` | "The hub couldn't understand that service. Try again later." | Pass: two lines, not cut |
+
+Hub-side observation on the third row: the video does not exist, yet the hub calls it a service fault,
+so the app says to try again later for a link that will never play. The app shows the reason it was
+given.
 
 Each time the screen stayed open with the link in its field; the target was still Office Speaker
 after the first. No reason code or hub text was shown. The hub was left with no routes and no new

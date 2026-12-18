@@ -157,7 +157,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | S5 | `STREAM` on `GROUP` | Select `G1` with another source | Warning names the group; after Play the whole group playback stops |
 | S6 | `STREAM` on `SOLO` | Select `STREAM` + `SOLO` (from "Play in room" on `SOLO`, then again from "Play something") | "<STREAM> is already playing in <SOLO>"; Play is dimmed, announced disabled and sends nothing; another source or a link on `SOLO` enables it again |
 | S7 | — | Paste `LINK` → a room → Play | "Starting…", then Now Playing |
-| S8 | — | Paste `https://example.com/` → Play; then `SLOWLINK` | Screen stays, link and target kept, a plain message each time: the one for the hub's reason (`curl -X POST $HUB/api/v2/play` with the same link shows it), never the reason code or the hub's own text |
+| S8 | — | Paste `https://example.com/` → Play; then `SLOWLINK` | Screen stays, link and target kept, a plain message each time: the one for the hub's reason, never the reason code or the hub's own text. To see the reason, `curl -X POST $HUB/api/v2/play` with the same link and an **idle** room as `targetId` (`targetType` `SINGLE_OUTPUT`): a refused start still stops what plays there |
 | S9 | — | Type `hello world`, leave the field | No message while typing; then "Enter a web address (https://…)"; Play disabled |
 | S10 | `G1` off | Select `GROUP` | "Won't play in <G1> (turned off)"; turn `G1` back on |
 | S11 | — | Play on `LINK`, Close at once | Rooms; the playback appears, or a failure message shows there |
