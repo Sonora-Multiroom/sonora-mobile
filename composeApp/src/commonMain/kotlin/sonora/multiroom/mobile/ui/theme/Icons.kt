@@ -112,6 +112,11 @@ object SonoraIcons {
     // Settings (design/screens/Settings.dc.html).
     val Server = icon("server", paths = arrayOf(rect(3f, 4f, 18f, 7f, 2f), rect(3f, 13f, 18f, 7f, 2f), "M7 7.5h.01M7 16.5h.01"))
     val Chevron = icon("chevron", paths = arrayOf("M9 6l6 6-6 6"))
+    /** Three joined points: what another app shares (design/screens/SettingsShare.dc.html). */
+    val Share = icon(
+        "share",
+        paths = arrayOf(circle(18f, 5f, 2.6f), circle(6f, 12f, 2.6f), circle(18f, 19f, 2.6f), "M8.3 13.3l7.4 4.4M15.7 6.3l-7.4 4.4"),
+    )
     val Trash = icon("trash", paths = arrayOf("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"))
 
     /** A group of rooms as the Settings tile draws it (Rooms' [Group] is two cabinets). */

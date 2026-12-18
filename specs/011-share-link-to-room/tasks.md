@@ -278,7 +278,7 @@ leads back where the share came from.
 
 **Independent test**: quickstart rows 15, 16 and 21.
 
-- [ ] T041 [P] [US5] Write `TEST/data/ShareSelectionStoreTest.kt` (DataStore set up as `HubAddressStoreTest.kt` does). Cover:
+- [X] T041 [P] [US5] Write `TEST/data/ShareSelectionStoreTest.kt` (DataStore set up as `HubAddressStoreTest.kt` does). Cover:
   - a fresh store gives `ShareSelection(emptySet(), emptyList())`, so everything is selected (FR-017a);
   - `setSelected(false)` adds the key to `excluded`, and `true` removes it;
   - `recordUse` moves the key to the front of `recent`, "at most 50";
@@ -286,17 +286,17 @@ leads back where the share came from.
   - an unreadable stored value counts as empty;
   - keys of rooms the hub no longer lists are kept;
   - a second store on the same file reads the same.
-- [ ] T042 [US5] Create `MAIN/data/ShareSelectionStore.kt`: `ShareSelection`, `ShareSelectionStore` and `DataStoreShareSelectionStore`, storing JSON under the key `share_selection` in the shared preferences file, keyed by `HubAddress.baseUrl` (follow `MAIN/data/RadioStore.kt`). Wire it in `MAIN/AppGraph.kt`'s private constructor, with an in-memory fake in `TEST/data/InMemoryShareSelectionStore.kt` (makes T041 pass)
-- [ ] T043 [P] [US5] Write `TEST/domain/ShareSelectionBuilderTest.kt`:
+- [X] T042 [US5] Create `MAIN/data/ShareSelectionStore.kt`: `ShareSelection`, `ShareSelectionStore` and `DataStoreShareSelectionStore`, storing JSON under the key `share_selection` in the shared preferences file, keyed by `HubAddress.baseUrl` (follow `MAIN/data/RadioStore.kt`). Wire it in `MAIN/AppGraph.kt`'s private constructor, with an in-memory fake in `TEST/data/InMemoryShareSelectionStore.kt` (makes T041 pass)
+- [X] T043 [P] [US5] Write `TEST/domain/ShareSelectionBuilderTest.kt`:
   - rooms, then groups, each sorted by name, then id;
   - `memberNames` for groups only;
   - `selected` = not in `excluded`;
   - `turnedOff` = `enabled == false`;
   - `selectedCount` = rows whose switch is on, turned off or not;
   - `total` = all rows ("6 of 7" for the canvas sample: 5 rooms and 2 groups, Bedroom not selected, Patio off but selected).
-- [ ] T044 [US5] Create `MAIN/domain/ShareSelectionBuilder.kt` with `ShareSelectionRow` and `ShareSelectionContent(rooms, groups, selectedCount, total)` (makes T043 pass)
-- [ ] T045 [US5] Feed the selection into `ShareTargetSync` (`excluded`, `recent`), and make `ShareUse.record` also call `store.recordUse`. Add `ShareTargetSyncTest` cases: deselecting republishes without that target; `recent` changes the order but alone does not republish
-- [ ] T046 [US5] Write `TEST/ui/sharetargets/ShareTargetsViewModelTest.kt` and create `MAIN/ui/sharetargets/ShareTargetsViewModel.kt`, `ShareTargetsScreen.kt` and `ShareTargetsText.kt` from `design/screens/ShareTargets.dc.html`:
+- [X] T044 [US5] Create `MAIN/domain/ShareSelectionBuilder.kt` with `ShareSelectionRow` and `ShareSelectionContent(rooms, groups, selectedCount, total)` (makes T043 pass)
+- [X] T045 [US5] Feed the selection into `ShareTargetSync` (`excluded`, `recent`), and make `ShareUse.record` also call `store.recordUse`. Add `ShareTargetSyncTest` cases: deselecting republishes without that target; `recent` changes the order but alone does not republish
+- [X] T046 [US5] Write `TEST/ui/sharetargets/ShareTargetsViewModelTest.kt` and create `MAIN/ui/sharetargets/ShareTargetsViewModel.kt`, `ShareTargetsScreen.kt` and `ShareTargetsText.kt` from `design/screens/ShareTargets.dc.html`:
   - a Back link "Settings", the title "Play from other apps", the two intro sentences of the canvas;
   - Rooms, then Groups, each row a name (and members for a group) with `SonoraSwitch`;
   - a selected and turned-off row draws its switch on and dimmed (alpha 0.5), with "Off · not offered while off";
@@ -305,7 +305,7 @@ leads back where the share came from.
   - the view model holds the session while the screen is visible (`onVisible` → `session.acquire()`, `onHidden` → `release()`, as the other screens do), so names and "Off" states stay current and a cold open gets a snapshot;
   - each switch's content description names the room or group and says that it is offered when a link is shared from another app (FR-017), for example "Kitchen, offered when you share a link from another app"; the switch's state is announced by its role;
   - each row's touch target is at least 44 dp tall.
-- [ ] T047 [US5] Add `Destination.ShareTargets` (encoded `share-targets`, with an `AppBackStackTest` round trip) and its entry in `MAIN/ui/nav/AppNavigation.kt`. Add `MAIN/ui/settings/PlayFromAppsRow.kt` below `HubRowView` in `MAIN/ui/settings/SettingsScreen.kt`, from `design/screens/SettingsShare.dc.html`: a share icon, "Play from other apps", and "<selectedCount> of <total> rooms and groups offered", opening `ShareTargets`, with a touch target of at least 44 dp. Add its state to `SettingsViewModel` with a test. The row is always shown; while there is no snapshot (no address, or nothing read yet) it leaves out the count line (spec Assumptions)
+- [X] T047 [US5] Add `Destination.ShareTargets` (encoded `share-targets`, with an `AppBackStackTest` round trip) and its entry in `MAIN/ui/nav/AppNavigation.kt`. Add `MAIN/ui/settings/PlayFromAppsRow.kt` below `HubRowView` in `MAIN/ui/settings/SettingsScreen.kt`, from `design/screens/SettingsShare.dc.html`: a share icon, "Play from other apps", and "<selectedCount> of <total> rooms and groups offered", opening `ShareTargets`, with a touch target of at least 44 dp. Add its state to `SettingsViewModel` with a test. The row is always shown; while there is no snapshot (no address, or nothing read yet) it leaves out the count line (spec Assumptions)
 
 **Checkpoint**: all six stories work; quickstart §2 can run in full.
 

@@ -7,6 +7,7 @@ import sonora.multiroom.mobile.ui.rooms.RoomsScreen
 import sonora.multiroom.mobile.ui.session.AppCommand
 import sonora.multiroom.mobile.ui.session.SettingsTab
 import sonora.multiroom.mobile.ui.settings.SettingsScreen
+import sonora.multiroom.mobile.ui.sharetargets.ShareTargetsScreen
 import sonora.multiroom.mobile.ui.startplayback.StartPlaybackScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,7 +72,16 @@ fun AppNavigation(graph: AppGraph, backStack: AppBackStack, onExit: () -> Unit) 
                     )
                 }
                 entry<Destination.Settings> {
-                    SettingsScreen(viewModel { graph.settingsViewModel() })
+                    SettingsScreen(
+                        viewModel { graph.settingsViewModel() },
+                        onOpenShareTargets = { backStack.push(Destination.ShareTargets) },
+                    )
+                }
+                entry<Destination.ShareTargets> {
+                    ShareTargetsScreen(
+                        viewModel = viewModel { graph.shareTargetsViewModel() },
+                        onBack = { backStack.pop() },
+                    )
                 }
                 entry<Destination.NowPlaying> { key ->
                     NowPlayingScreen(

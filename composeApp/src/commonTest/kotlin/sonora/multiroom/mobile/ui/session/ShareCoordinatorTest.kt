@@ -2,6 +2,7 @@ package sonora.multiroom.mobile.ui.session
 
 import sonora.multiroom.mobile.data.HubAddressStore
 import sonora.multiroom.mobile.data.HubError
+import sonora.multiroom.mobile.data.InMemoryShareSelectionStore
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
@@ -58,6 +59,7 @@ class ShareCoordinatorTest {
         val store: LateAddressStore,
         val publisher: FakeShareTargetPublisher,
         val posted: MutableList<String>,
+        val selections: InMemoryShareSelectionStore,
     ) {
         val repo get() = factory.last
 
@@ -79,15 +81,17 @@ class ShareCoordinatorTest {
         val posted = mutableListOf<String>()
         backgroundScope.launch { messages.messages.collect { posted += it } }
         val publisher = FakeShareTargetPublisher()
+        val selections = InMemoryShareSelectionStore()
         val drafts = SharedDrafts(now = { 1L })
         val commands = AppCommands()
         val received = mutableListOf<AppCommand>()
         backgroundScope.launch { commands.commands.collect { received += it } }
         val coordinator = ShareCoordinator(
-            backgroundScope, session, starter, drafts, commands, messages, ShareUse(session, publisher),
+            backgroundScope, session, starter, drafts, commands, messages,
+            ShareUse(session, publisher, selections, backgroundScope),
         )
         runCurrent()
-        return Setup(coordinator, session, starter, factory, drafts, received, store, publisher, posted)
+        return Setup(coordinator, session, starter, factory, drafts, received, store, publisher, posted, selections)
     }
 
     private fun share(text: String = "Title https://youtu.be/abc", cold: Boolean = false, id: String? = null) =
@@ -226,6 +230,7 @@ class ShareCoordinatorTest {
         s.coordinator.receive(direct()); runCurrent()
         assertEquals(listOf<AppCommand>(AppCommand.ShowRooms), s.commands)
         assertEquals(listOf(bedroomId), s.publisher.used)
+        assertEquals(listOf("room:bedroom"), s.selections.current(address).recent)
         assertEquals(listOf<Any>(url, bedroom), s.starts.single().args)
         assertEquals(emptyList(), s.posted)
         s.session.release()

@@ -3,6 +3,8 @@ package sonora.multiroom.mobile.ui.settings
 import sonora.multiroom.mobile.data.StreamEnd
 import sonora.multiroom.mobile.data.StreamSignal
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
+import sonora.multiroom.mobile.domain.ShareTargetKey
+import sonora.multiroom.mobile.data.InMemoryShareSelectionStore
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.domain.Confirmation
 import sonora.multiroom.mobile.domain.Extension
@@ -56,6 +58,7 @@ class SettingsViewModelTest {
         val store: InMemoryHubAddressStore,
         val navigator: SettingsNavigator,
         val actions: SettingsActions,
+        val selections: InMemoryShareSelectionStore,
     ) {
         val repo get() = factory.last
         val state get() = vm.state.value
@@ -71,13 +74,36 @@ class SettingsViewModelTest {
         val store = InMemoryHubAddressStore(address)
         val session = HubSession(store, factory, backgroundScope, now = { currentTime })
         val actions = SettingsActions(backgroundScope, session, AppMessages())
+        val selections = InMemoryShareSelectionStore()
         val vm = SettingsViewModel(
-            session, store, navigator, actions, factory,
+            session, store, navigator, actions, factory, selections,
             now = { Instant.parse("2026-10-04T12:00:00Z") },
             zone = { TimeZone.UTC },
         )
         runCurrent()
-        return Setup(vm, session, factory, store, navigator, actions)
+        return Setup(vm, session, factory, store, navigator, actions, selections)
+    }
+
+    // ---- The "Play from other apps" row (MOB-011) ------------------------------------------
+
+    @Test
+    fun theRowCountsWhatIsOfferedOnceTheHubWasRead() = runViewModelTest {
+        val s = setup()
+        assertNull(s.state.offered)
+        s.vm.onVisible(); runCurrent()
+        val total = s.repo.snapshotResult().let { (it as HubResult.Ok).value }.let { it.rooms.size + it.groups.size }
+        assertEquals(OfferedCount(total, total), s.state.offered)
+        s.selections.setSelected(hub, ShareTargetKey(Target.Room("a")), false); runCurrent()
+        assertEquals(OfferedCount(total - 1, total), s.state.offered)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun theRowHasNoCountWithoutAHub() = runViewModelTest {
+        val s = setup(address = null)
+        s.vm.onVisible(); runCurrent()
+        assertNull(s.state.offered)
+        s.vm.onHidden()
     }
 
     // ---- A share arrives (MOB-011) ----------------------------------------------------------

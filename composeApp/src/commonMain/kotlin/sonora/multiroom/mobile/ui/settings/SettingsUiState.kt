@@ -62,6 +62,9 @@ sealed interface SettingsBody {
     data class Lists(val lists: SettingsLists, val stale: Boolean, val controlsEnabled: Boolean) : SettingsBody
 }
 
+/** What the "Play from other apps" row counts (MOB-011). */
+data class OfferedCount(val selected: Int, val total: Int)
+
 data class SettingsUiState(
     val hub: HubRow = HubRow(HubStatus.Hidden, null),
     val tab: SettingsTab = SettingsTab.Rooms,
@@ -72,4 +75,6 @@ data class SettingsUiState(
     val extensions: ExtensionsContent? = null,
     /** One-shot snackbar text. */
     val message: String? = null,
+    /** Null while no rooms or groups are known: the row then has no count line. */
+    val offered: OfferedCount? = null,
 )

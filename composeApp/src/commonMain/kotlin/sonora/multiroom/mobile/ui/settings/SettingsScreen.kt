@@ -36,7 +36,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.awaitCancellation
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenShareTargets: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
@@ -69,6 +69,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             onTabSelected = viewModel::onTabSelected,
             onToggle = viewModel::onToggle,
             onRemove = viewModel::onRemove,
+            onOpenShareTargets = onOpenShareTargets,
         )
         SnackbarHost(
             hostState = snackbar,
@@ -108,6 +109,7 @@ fun SettingsContentView(
     onTabSelected: (SettingsTab) -> Unit,
     onToggle: (ItemKey, String, Boolean) -> Unit,
     onRemove: (String, String) -> Unit,
+    onOpenShareTargets: () -> Unit,
     modifier: Modifier = Modifier,
     versionLabel: String = appVersionLabel(),
 ) {
@@ -121,6 +123,7 @@ fun SettingsContentView(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp),
         )
         HubRowView(state.hub, onClick = onHubRowTapped)
+        PlayFromAppsRow(state.offered, onClick = onOpenShareTargets)
         SettingsTabs(state.tab, onSelect = onTabSelected)
 
         Column(

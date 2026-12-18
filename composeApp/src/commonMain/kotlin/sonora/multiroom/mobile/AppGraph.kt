@@ -4,6 +4,8 @@ import sonora.multiroom.mobile.data.ClientIdStore
 import sonora.multiroom.mobile.data.DataStoreClientIdStore
 import sonora.multiroom.mobile.data.DataStoreHubAddressStore
 import sonora.multiroom.mobile.data.DataStoreRadioStore
+import sonora.multiroom.mobile.data.DataStoreShareSelectionStore
+import sonora.multiroom.mobile.data.ShareSelectionStore
 import sonora.multiroom.mobile.data.RadioStore
 import sonora.multiroom.mobile.data.createPreferencesDataStore
 import sonora.multiroom.mobile.data.HubAddressStore
@@ -28,6 +30,7 @@ import sonora.multiroom.mobile.ui.session.ShareCoordinator
 import sonora.multiroom.mobile.ui.session.ShareTargetPublisher
 import sonora.multiroom.mobile.ui.session.ShareTargetSync
 import sonora.multiroom.mobile.ui.session.ShareUse
+import sonora.multiroom.mobile.ui.sharetargets.ShareTargetsViewModel
 import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.startplayback.StartPlaybackViewModel
 import sonora.multiroom.mobile.ui.settings.SettingsViewModel
@@ -43,6 +46,7 @@ class AppGraph(
     val addressStore: HubAddressStore,
     val radioStore: RadioStore,
     clientIdStore: ClientIdStore,
+    private val shareSelectionStore: ShareSelectionStore,
     val repositoryFactory: HubRepositoryFactory = KtorHubRepositoryFactory(createHubHttpClient(httpEngine().create())),
     /** The platform's direct-share targets; null where there are none (MOB-011). */
     private val publisher: ShareTargetPublisher? = null,
@@ -63,6 +67,7 @@ class AppGraph(
         DataStoreHubAddressStore(dataStore),
         DataStoreRadioStore(dataStore),
         DataStoreClientIdStore(clientIds),
+        DataStoreShareSelectionStore(dataStore),
         publisher = publisher,
     )
 
@@ -99,15 +104,19 @@ class AppGraph(
     val commands = AppCommands()
 
     /** Takes every share and launcher entry the platform receives. */
-    private val shareUse = ShareUse(session, publisher)
+    private val shareUse = ShareUse(session, publisher, shareSelectionStore, appScope)
     val shareCoordinator = ShareCoordinator(appScope, session, starter, sharedDrafts, commands, messages, shareUse)
 
     init {
         // Follows the session in the app's scope; nothing else needs to hold on to it.
-        publisher?.let { ShareTargetSync(appScope, session, it) }
+        publisher?.let { ShareTargetSync(appScope, session, it, shareSelectionStore) }
     }
 
-    fun settingsViewModel() = SettingsViewModel(session, addressStore, settingsNavigator, settingsActions, repositoryFactory)
+    fun settingsViewModel() = SettingsViewModel(
+        session, addressStore, settingsNavigator, settingsActions, repositoryFactory, shareSelectionStore,
+    )
+
+    fun shareTargetsViewModel() = ShareTargetsViewModel(session, shareSelectionStore)
 
     fun nowPlayingViewModel(routeId: String, savedState: SavedStateHandle, startedAfterSeq: Long? = null, targetName: String? = null) =
         NowPlayingViewModel(routeId, savedState, session, messages, startedAfterSeq, targetName)

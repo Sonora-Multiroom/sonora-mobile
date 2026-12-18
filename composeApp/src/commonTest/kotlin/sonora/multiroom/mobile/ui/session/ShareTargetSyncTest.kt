@@ -2,9 +2,12 @@ package sonora.multiroom.mobile.ui.session
 
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
+import sonora.multiroom.mobile.data.InMemoryShareSelectionStore
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.Room
+import sonora.multiroom.mobile.domain.ShareTargetKey
+import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.domain.hubKeyOf
 import sonora.multiroom.mobile.ui.rooms.FakeFactory
 import sonora.multiroom.mobile.ui.rooms.unreachable
@@ -33,6 +36,7 @@ class ShareTargetSyncTest {
         val factory: FakeFactory,
         val publisher: FakeShareTargetPublisher,
         val store: InMemoryHubAddressStore,
+        val selections: InMemoryShareSelectionStore,
     ) {
         var answer: HubSnapshot? = null
         val names get() = publisher.published.map { list -> list.map { it.name } }
@@ -42,15 +46,16 @@ class ShareTargetSyncTest {
         snapshot: HubSnapshot? = two,
         address: HubAddress? = this@ShareTargetSyncTest.address,
         publisher: FakeShareTargetPublisher = FakeShareTargetPublisher(),
+        selections: InMemoryShareSelectionStore = InMemoryShareSelectionStore(),
     ): Setup {
         val factory = FakeFactory { currentTime }
         factory.onCreate = { repo -> repo.snapshotResult = { snapshot?.let { HubResult.Ok(it) } ?: unreachable } }
         val store = InMemoryHubAddressStore(address)
         val session = HubSession(store, factory, backgroundScope, now = { currentTime })
-        ShareTargetSync(backgroundScope, session, publisher)
+        ShareTargetSync(backgroundScope, session, publisher, selections)
         runCurrent()
         session.acquire(); runCurrent()
-        return Setup(session, factory, publisher, store)
+        return Setup(session, factory, publisher, store, selections)
     }
 
     private fun TestScope.next(s: Setup, snapshot: HubSnapshot) {
@@ -154,6 +159,38 @@ class ShareTargetSyncTest {
         assertEquals(2, s.publisher.published.size)
         assertEquals("${hubKeyOf(other)}:room:a", s.publisher.published.last().first().id)
         assertEquals(0, s.publisher.clears)
+        s.session.release()
+    }
+
+    // ---- The selection ---------------------------------------------------------------------------
+
+    private val attic = ShareTargetKey(Target.Room("a"))
+    private val bedroom = ShareTargetKey(Target.Room("b"))
+
+    @Test
+    fun switchingOneOffRepublishesWithoutItAndOnAgainWithIt() = runTest {
+        val s = setup()
+        s.selections.setSelected(address, attic, false); runCurrent()
+        s.selections.setSelected(address, attic, true); runCurrent()
+        assertEquals(listOf(listOf("Attic", "Bedroom"), listOf("Bedroom"), listOf("Attic", "Bedroom")), s.names)
+        s.session.release()
+    }
+
+    @Test
+    fun theUsedOnesComeFirstButANewOrderAloneDoesNotRepublish() = runTest {
+        val s = setup()
+        s.selections.recordUse(address, bedroom); runCurrent()
+        assertEquals(1, s.publisher.published.size)
+        next(s, snapshot(room("a", "Attic"), room("b", "Bedroom"), room("c", "Cellar")))
+        assertEquals(listOf("Bedroom", "Attic", "Cellar"), s.names.last())
+        s.session.release()
+    }
+
+    @Test
+    fun aUseThatBringsATargetWithinTheMaximumRepublishes() = runTest {
+        val s = setup(publisher = FakeShareTargetPublisher(maxCount = 1))
+        s.selections.recordUse(address, bedroom); runCurrent()
+        assertEquals(listOf(listOf("Attic"), listOf("Bedroom")), s.names)
         s.session.release()
     }
 }

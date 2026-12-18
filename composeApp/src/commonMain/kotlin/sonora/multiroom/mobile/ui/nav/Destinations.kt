@@ -13,6 +13,9 @@ sealed interface Destination {
     /** The radio station finder, pushed on top of Start Playback (MOB-009). Not a tab. */
     data object Radio : Destination
 
+    /** "Play from other apps", pushed on top of Settings (MOB-011). */
+    data object ShareTargets : Destination
+
     /**
      * [routeId] is the card's route. Start Playback sets [startedAfterSeq] (the session's
      * `startedSeq` when the playback began) and [targetName], so Now Playing does not announce "ended"
@@ -119,6 +122,7 @@ internal fun encodeDestination(d: Destination): String = when (d) {
     Destination.Rooms -> "rooms"
     Destination.Settings -> "settings"
     Destination.Radio -> "radio"
+    Destination.ShareTargets -> "share-targets"
     is Destination.NowPlaying -> "now:${d.routeId}"
     is Destination.StartPlayback -> if (d.shareId != null) "share:${d.shareId}" else when (val t = d.fixedTarget) {
         is Target.Room -> "change:room:${t.id}"
@@ -135,6 +139,7 @@ internal fun decodeDestination(s: String): Destination? = when {
     s.startsWith("change:room:") -> Destination.StartPlayback(null, Target.Room(s.removePrefix("change:room:")))
     s.startsWith("change:group:") -> Destination.StartPlayback(null, Target.Group(s.removePrefix("change:group:")))
     s == "radio" -> Destination.Radio
+    s == "share-targets" -> Destination.ShareTargets
     s.startsWith("share:") -> s.removePrefix("share:").toLongOrNull()?.let { Destination.StartPlayback(null, shareId = it) }
     s == "play" -> Destination.StartPlayback(null)
     s.startsWith("play:") -> Destination.StartPlayback(s.removePrefix("play:"))

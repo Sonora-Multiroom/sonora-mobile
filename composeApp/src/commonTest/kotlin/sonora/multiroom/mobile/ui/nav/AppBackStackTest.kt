@@ -230,6 +230,8 @@ class AppBackStackTest {
     @Test
     fun radioIsSavedAsRadioAndRestored() {
         assertEquals("radio", encodeDestination(Destination.Radio))
+        assertEquals("share-targets", encodeDestination(Destination.ShareTargets))
+        assertEquals(Destination.ShareTargets, decodeDestination("share-targets"))
         assertEquals(Destination.Radio, decodeDestination("radio"))
         val s = AppBackStack(listOf(Destination.Rooms, Destination.StartPlayback(null), Destination.Radio))
         val restored = AppBackStack(s.stack.map(::encodeDestination).mapNotNull(::decodeDestination))

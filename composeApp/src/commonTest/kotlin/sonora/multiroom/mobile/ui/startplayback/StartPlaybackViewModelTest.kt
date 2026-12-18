@@ -39,6 +39,7 @@ import sonora.multiroom.mobile.ui.session.RadioAvailability
 import sonora.multiroom.mobile.ui.session.SharedDraft
 import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.session.ShareUse
+import sonora.multiroom.mobile.data.InMemoryShareSelectionStore
 import sonora.multiroom.mobile.ui.session.FakeShareTargetPublisher
 import sonora.multiroom.mobile.domain.ShareTargetKey
 import sonora.multiroom.mobile.domain.hubKeyOf
@@ -128,7 +129,7 @@ class StartPlaybackViewModelTest {
         val publisher = FakeShareTargetPublisher()
         val vm = StartPlaybackViewModel(
             initialTargetId, fixedTarget, fixedName, handle, session, starter, SCREEN, availability, picker, store,
-            shareId, drafts, ShareUse(session, publisher),
+            shareId, drafts, ShareUse(session, publisher, InMemoryShareSelectionStore(), backgroundScope),
         )
         if (visible) vm.onVisible()
         runCurrent()
