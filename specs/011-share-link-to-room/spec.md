@@ -24,10 +24,13 @@ waiting for the hub.
   then becomes the playback's own card. The user taps it for Now Playing. The backlog item "Show a
   start that is still pending after Start Playback closes" is part of this feature, so the same card
   shows every start of the app's that is still pending (FR-015–FR-016c).
-- Q: Where does the user choose which rooms and groups the share sheet offers? → A: A share icon
-  toggle on each row of the Settings Rooms and Groups tabs, next to the on/off switch. The user wants
-  to see it on the design canvas before it is built; if it does not work there, a separate Sharing
-  tab is the fallback (FR-017).
+- Q: Where does the user choose which rooms and groups the share sheet offers? → A: On a screen of
+  its own, "Play from other apps", opened from a row of the same name under the Hub row in Settings,
+  with one switch per room and group (FR-017). A share icon on each row of the Rooms and Groups tabs
+  was tried on the design canvas first and looked crowded next to the on/off switch. A fifth
+  "Sharing" tab was tried next; "Sharing" did not say that it is about links shared *from* another
+  app (YouTube, SoundCloud) *into* Sonora, and a tab has no room for a clearer name. The choice is a
+  phone setting, like the hub address, so it sits beside it.
 - Q: Which rooms and groups are selected by default, and is there a cap? → A: All of them, and every
   new one, are selected; the app sets no cap. Android shows what fits, ranked by use, and puts the
   rest behind "More"; the selection says so (FR-017a).
@@ -198,32 +201,33 @@ the reference SoundCloud track: the card becomes the room's playing card.
 
 ### User Story 5 - Choose which rooms and groups appear in the share sheet (Priority: P2)
 
-The user has twelve rooms and four groups but shares only to three of them. On the Settings Rooms and
-Groups tabs, each row has a share icon the user can turn on or off, so the targets they use are not
-pushed behind "More".
+The user has twelve rooms and four groups but shares only to three of them. On the "Play from other
+apps" screen, opened from Settings, each room and group has a switch the user can turn on or off,
+so the targets they use are not pushed behind "More".
 
 **Why this priority**: The share sheet shows only a few direct-share targets. Without a choice,
 Android's ranking alone decides which ones the user sees. Stories 1–3 work without it, with every
 turned-on target offered.
 
-**Independent Test**: In Settings, turn the share icon off on every room except Kitchen and every
-group except Downstairs. Share a link: the share sheet offers *Kitchen* and *Downstairs* and no other
-Sonora target. Turn the icon on for Bedroom again: it reappears in the share sheet.
+**Independent Test**: On the "Play from other apps" screen, turn off every room except Kitchen and
+every group except Downstairs. Share a link: the share sheet offers *Kitchen* and *Downstairs* and
+no other Sonora target. Turn Bedroom on again: it reappears in the share sheet.
 
 **Acceptance Scenarios**:
 
-1. **Given** a fresh install or a newly added room or group, **When** the user opens Settings,
-   **Then** its share icon is on.
-2. **Given** the Settings Rooms tab, **When** the user turns a room's share icon off, **Then** that
-   room stops being offered in the share sheet, and nothing changes on the hub.
-3. **Given** a room's share icon is on but the room is turned off, **When** the user opens the share
-   sheet, **Then** that room is not offered; the row in Settings shows that it is not offered while
-   off. Once it is turned on again, it is offered again without the user touching the icon.
+1. **Given** a fresh install or a newly added room or group, **When** the user opens the "Play from
+   other apps" screen, **Then** its switch is on.
+2. **Given** the "Play from other apps" screen, **When** the user turns a room's switch off,
+   **Then** that room stops being offered in the share sheet, and nothing changes on the hub.
+3. **Given** a room's switch on the "Play from other apps" screen is on but the room is turned off,
+   **When** the user opens the share sheet, **Then** that room is not offered; its row on the screen
+   shows that it is not offered while off. Once it is turned on again, it is offered again without
+   the user touching its switch.
 4. **Given** the user changed the selection, **When** the app is closed and opened again, **Then**
    the selection is kept on the phone.
 5. **Given** more targets are selected than Android shows at once, **When** the user looks at the
-   Rooms or Groups tab, **Then** the tab says that the share sheet shows the ones used most and puts
-   the rest under "More"; nothing stops the user selecting more.
+   "Play from other apps" screen, **Then** it says that the share sheet shows the ones used most and
+   puts the rest under "More"; nothing stops the user selecting more.
 
 ---
 
@@ -368,19 +372,22 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
 
 **Choosing the targets offered**
 
-- **FR-017**: Each row of the Settings Rooms and Groups tabs MUST carry a share icon toggle, next to
-  its on/off switch, that says whether that room or group is offered in the share sheet. It is drawn
-  on the design canvas first and reviewed by the user before it is built; if it does not work there,
-  a separate Sharing tab replaces it (decided 2026-12-18). The toggle is an icon-only control with a
-  content description that names the room or group and says whether it is offered. The selection
-  MUST be kept on the phone, survive app restarts, and apply to the hub address it was made for.
+- **FR-017**: Settings MUST have a "Play from other apps" row under the Hub row, showing how many
+  rooms and groups are offered ("6 of 7 rooms and groups offered"), that opens a screen of the same
+  name with a Back button (decided 2026-12-18 on the design canvas, after a share icon on the Rooms
+  and Groups rows and then a "Sharing" tab were tried and rejected). The screen says that when the
+  user shares a link from YouTube, SoundCloud or another app, Sonora offers the rooms and groups
+  switched on there, then lists every room and every group, each with a switch. Each switch's
+  content description names the room or group and says that it is offered when a link is shared
+  from another app. The Rooms and Groups tabs stay as they are. The selection MUST be kept on the
+  phone, survive app restarts, and apply to the hub address it was made for.
 - **FR-017a**: Every room and group MUST be selected by default, including ones the hub adds later.
-  The app sets no cap: Android decides how many to show and ranks them by use (FR-020). The Rooms and
-  Groups tabs MUST say, once, that the share sheet shows the ones used most and puts the rest under
-  "More".
-- **FR-018**: A room or group that is selected but turned off MUST show its share icon as selected
-  and its row as not offered while it is off, so the user understands why it is missing from the
-  share sheet.
+  The app sets no cap: Android decides how many to show and ranks them by use (FR-020). The "Play
+  from other apps" screen MUST say, once, that the share sheet shows the ones used most and puts the
+  rest under "More".
+- **FR-018**: A room or group that is selected but turned off MUST keep its switch on, dimmed, and
+  its row MUST say that it is not offered while it is off ("Off · not offered while off"), so the
+  user understands why it is missing from the share sheet.
 - **FR-019**: The selection MUST NOT change anything on the hub.
 
 **Ranking**
@@ -400,7 +407,7 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
   new); and the "Starting…" card (FR-016a–FR-016b: shown from the request, named for a source, a
   station and a link, kept beside a busy target's cards, handed over to the playback's card without
   a gap or a double, removed on failure, kept through timeout recovery).
-- **FR-022**: New UI (the "Starting…" card, FR-016a; the share icon and its note, FR-017–FR-018) MUST follow the design canvas, updated first, with the theme's
+- **FR-022**: New UI (the "Starting…" card, FR-016a; the "Play from other apps" row and screen, FR-017–FR-018) MUST follow the design canvas, updated first, with the theme's
   colours and type, touch targets of at least 44 dp, text contrast of at least 4.5:1, and content
   descriptions on icon-only controls.
 - **FR-023**: Receiving shares and publishing direct-share targets MUST stay in the Android part of
@@ -468,8 +475,8 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
   idle targets start at once (the hub's "a failed start still stops what it would replace" does not
   apply).
 - **Design first.** The "Starting…" card (FR-016a), the "Starting <what> in <target>…" line of Start
-  Playback (FR-016c) and the share icon with its note (FR-017–FR-018) need a design update on the
-  canvas, reviewed by the user, before implementation (Constitution VI). Start Playback opened by a
-  share needs none: it is the existing screen, prefilled.
+  Playback (FR-016c) and the "Play from other apps" row and screen (FR-017–FR-018) need a design
+  update on the canvas, reviewed by the user, before implementation (Constitution VI). Start
+  Playback opened by a share needs none: it is the existing screen, prefilled.
 - **The backlog item "Show a start that is still pending after Start Playback closes"** is delivered
   by this feature (User Story 4) and is closed when it ships.

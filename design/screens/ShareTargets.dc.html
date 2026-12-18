@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play from other apps</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F12}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #F2A541;outline-offset:2px}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.sw{-webkit-appearance:none;appearance:none;flex-shrink:0;width:48px;height:28px;margin:0;border-radius:14px;background:#2C3038;position:relative;cursor:pointer;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#9A9DA6;transition:left .15s,background .15s}
+.sw:checked{background:#F2A541}
+.sw:checked::after{left:23px;background:#1A1206}
+@media (prefers-reduced-motion: reduce){.sw,.sw::after{transition:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0E0F12; color: #F2F1EE; font-family: 'DM Sans', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="padding: 16px 12px 0; display: flex; align-items: center; gap: 4px">
+<a href="SettingsShare.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #C9CBD1">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+</a>
+<h1 style="margin: 0; font-family: Sora, sans-serif; font-size: 20px; font-weight: 600">Play from other apps</h1>
+</div>
+
+<main style="flex-grow: 1; min-height: 0; overflow-y: auto; padding: 14px 20px 28px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #C9CBD1">When you share a link from YouTube, SoundCloud or another app, Sonora offers the rooms and groups switched on here. Pick one and the link plays there.</p>
+<p style="margin: 0 0 6px; font-size: 13px; line-height: 1.45; color: #9A9DA6">The share sheet shows the ones you use most and puts the rest under More.</p>
+
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9A9DA6">Rooms</h2>
+<section style="background: #17191E; border-radius: 22px; padding: 4px 14px; display: flex; flex-direction: column">
+<sc-for list="{{rooms}}" as="r" hint-placeholder-count="5">
+<label style="min-height: 56px; display: flex; align-items: center; gap: 12px; cursor: pointer; border-bottom: {{r.divider}}">
+<div style="width: 36px; height: 36px; border-radius: 10px; background: #22252B; color: {{r.tileFg}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"></rect><circle cx="12" cy="14" r="3"></circle><circle cx="12" cy="7" r="1"></circle></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 600; color: {{r.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span>
+<sc-if value="{{r.offNote}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; color: #9A9DA6">Off · not offered while off</span>
+</sc-if>
+</div>
+<input type="checkbox" role="switch" class="sw" aria-label="{{r.label}}" checked="{{r.shared}}" onChange="{{r.toggle}}" style="opacity: {{r.swOpacity}}">
+</label>
+</sc-for>
+</section>
+
+<h2 style="margin: 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9A9DA6">Groups</h2>
+<section style="background: #17191E; border-radius: 22px; padding: 4px 14px; display: flex; flex-direction: column">
+<sc-for list="{{groups}}" as="r" hint-placeholder-count="2">
+<label style="min-height: 60px; display: flex; align-items: center; gap: 12px; cursor: pointer; border-bottom: {{r.divider}}">
+<div style="width: 36px; height: 36px; border-radius: 10px; background: #22252B; color: {{r.tileFg}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="10" height="14" rx="2"></rect><path d="M8 3h11a2 2 0 0 1 2 2v12"></path></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 600; color: {{r.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span>
+<span style="font-size: 12px; color: #9A9DA6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span>
+</div>
+<input type="checkbox" role="switch" class="sw" aria-label="{{r.label}}" checked="{{r.shared}}" onChange="{{r.toggle}}" style="opacity: {{r.swOpacity}}">
+</label>
+</sc-for>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      // Turned on or off on the hub (Settings, Rooms and Groups tabs). Patio is off.
+      on: { living: true, kitchen: true, bedroom: true, office: true, patio: false, downstairs: true, everywhere: true },
+      // Offered in the share sheet: kept on the phone, never sent to the hub. On by default, new
+      // rooms and groups too. Office was switched off here.
+      share: { living: true, kitchen: true, bedroom: true, office: false, patio: true, downstairs: true, everywhere: true }
+    };
+  }
+  renderVals() {
+    const s = this.state;
+    const DIV = '1px solid #22252B';
+    const row = (x, i, arr) => {
+      const shared = !!s.share[x.id];
+      const on = !!s.on[x.id];
+      return Object.assign({}, x, {
+        shared,
+        label: 'Offer ' + x.name + ' when you share a link from another app',
+        toggle: () => this.setState({ share: Object.assign({}, s.share, { [x.id]: !shared }) }),
+        // Chosen but turned off: the switch stays on, dimmed, and the row says why it is missing.
+        offNote: shared && !on,
+        swOpacity: shared && !on ? '0.5' : '1',
+        nameColor: on ? '#F2F1EE' : '#9A9DA6',
+        tileFg: on ? '#C9CBD1' : '#6E717A',
+        divider: i < arr.length - 1 ? DIV : 'none'
+      });
+    };
+    const rooms = [
+      { id: 'living', name: 'Living Room' },
+      { id: 'kitchen', name: 'Kitchen' },
+      { id: 'bedroom', name: 'Bedroom' },
+      { id: 'office', name: 'Office' },
+      { id: 'patio', name: 'Patio' }
+    ].map(row);
+    const groups = [
+      { id: 'downstairs', name: 'Downstairs', members: 'Living Room, Kitchen' },
+      { id: 'everywhere', name: 'Everywhere', members: 'Living Room, Kitchen, Bedroom, Office, Patio' }
+    ].map((x, i, arr) => {
+      const r = row(x, i, arr);
+      return Object.assign(r, { sub: r.offNote ? 'Off · not offered while off' : x.members });
+    });
+    return { rooms, groups };
+  }
+}
+</script>
+</body>
+</html>
