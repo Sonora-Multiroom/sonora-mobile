@@ -6,6 +6,10 @@
 - **Depends on:** Start Playback (003: both start requests, the "will stop" line, errors and the
   30 s link timeout, all shipped). A design update for where shortcuts live and how they are made
   and edited. No hub change.
+- **Related:** `sonora-radio/docs/backlog/favourite-stations.md`. Decided 2026-11-27: the hub owns
+  the idea of a favourite. A favourite station is a stored input with a `radiobrowser://` URI
+  (HUB-041), so every client sees the same list. A shortcut stays a source-and-room pair kept on
+  the phone; its *what* can point at a favourite, and it is not called *Favourites*.
 - **Effort:** Medium. A stored list of shortcuts on the device (each with an optional volume), a
   place on the main screen to show and tap them, a way to create, edit, reorder and delete them,
   the start itself (reusing 003's requests and errors, plus the volume step), and tests.
@@ -22,9 +26,13 @@ A **shortcut** (name still open, see Open question 1) is a saved pair of *what* 
 on the main screen; one tap starts it.
 
 - **What a shortcut holds.**
-  - *What*: either a configured source (`inputId` of a `STATIC` input) or a link (the URI as typed
-    in 003). A link is stored as the link, never as the `EPHEMERAL` input the hub created for it,
-    because the hub removes that input when its playback ends.
+  - *What*: either a configured source (`inputId` of an input with `source: STATIC`) or a link (the
+    URI as typed in 003). A link is stored as the link, never as the `EPHEMERAL` input the hub
+    created for it, because the hub removes that input when its playback ends. A favourite station
+    is a stored input (`origin: STORED`). The contract says an input added at runtime is `EPHEMERAL`
+    and that keeping one leaves its settings as they are, so a favourite probably still reads
+    `source: EPHEMERAL`; check it live. A shortcut holds the `inputId` either way and does not test
+    `source` to tell a favourite apart.
   - *Where*: one output or one group (`targetId` + `targetType`).
   - *Volume* (optional, 0–100, decided by the user, 2026-10-10): set while creating or editing
     the shortcut. When set, the shortcut starts at that volume; when not set, the target keeps
@@ -33,17 +41,25 @@ on the main screen; one tap starts it.
 - **Starting.** The same requests as 003: `POST /api/v2/routes` for a configured source,
   `POST /api/v2/play` for a link, with no name. On success, behave as 003 does (open Now Playing
   for the returned route), or stay on Rooms (Open question 4).
-- **Applying the volume.** Only `POST /api/v2/play` has a `volume` field (described as "set before
-  playback starts"); `POST /api/v2/routes` has none. So the app applies a saved volume itself,
-  the same way for both kinds: `PUT /api/v2/outputs/{id}/volume` **before** the start request, so
-  the room never plays at its old volume first, even for a moment. For a group it never calls the
-  group volume endpoint (AGENTS.md, Hub gaps); how a group volume is spread over its members is
-  Open question 7. If the start then fails, the volume has already changed; 003's error message
-  shows, and the volume is not rolled back (Open question 8).
+- **Applying the volume.** Two hub fields can set a room's volume before a start, and neither covers
+  both kinds of source. `POST /api/v2/play` takes `outputVolume` (set on the target output, or on
+  every member of a group, before playback starts; `volume` is its deprecated alias), but
+  `POST /api/v2/routes` takes no room volume: only `routeVolume`, which is the route's own volume and
+  which the room's volume control does not reach. So the app sets the volume itself, the same way for
+  both kinds: `PUT /api/v2/outputs/{id}/volume` **before** the start request, so the room never plays
+  at its old volume first, even for a moment. Using `outputVolume` for links would save a request but
+  split the two kinds. For a group the app never calls the group volume endpoint (AGENTS.md, Hub
+  gaps), and `outputVolume` on a group sets every member to the same value, which loses the balance
+  too; how a group volume is spread over its members is Open question 7. `routeVolume` is not adopted
+  yet ([adopt-output-volume.md](adopt-output-volume.md)); it is the choice if a shortcut should leave
+  the room's volume alone. If the start then fails, the volume has already changed; 003's error
+  message shows, and the volume is not rolled back (Open question 8).
 - **Busy target.** Tapping a shortcut whose target is busy must not silently replace what plays
   there (the 003 "will stop" rule). Either ask first ("Radio Paradise will stop in Bedroom") or open
-  Start Playback with source and target prefilled, as the share item does for busy targets. Already
-  playing the same source on the same target: open Now Playing for it, start nothing.
+  Start Playback with source and target prefilled, as [Share a link to a room](share-link-to-room.md)
+  proposes for busy targets (the app has no share item yet). Already playing the same source on the
+  same target: Play is disabled with "<source> is already playing in <target>", as in 003, and nothing
+  starts. Opening Now Playing instead would change 003's rule, so it needs a decision first.
 - **Unavailable shortcuts.** A shortcut whose source or target is Off, unavailable or no longer
   exists (deleted or renamed in the hub config) shows as disabled with the reason, and is not
   removed automatically: the room may come back. Tapping it explains why instead of calling the
@@ -63,13 +79,14 @@ on the main screen; one tap starts it.
 ## Open questions
 
 1. **Name.** Candidates: *Shortcuts* (clear, but clashes with Android launcher shortcuts if those
-   come later, see 5), *Favourites*, *Presets* (as on a car radio: one button, one station),
-   *Quick play*, *Scenes* (suggests several rooms at once, see 6).
+   come later, see 5), *Presets* (as on a car radio: one button, one station), *Quick play*,
+   *Scenes* (suggests several rooms at once, see 6).
 2. **Where on the main screen.** Options:
    - a horizontal row of chips or tiles at the top of Rooms, above the cards;
    - next to or replacing **Play something** (e.g. tiles above it, or a split button);
-   - its own bottom-navigation tab. The bottom bar already has a **Sources** tab that leads nowhere
-     (`design/screens/Main.dc.html`), which could become this screen or be renamed for it.
+   - its own bottom-navigation tab. The bottom bar's **Sources** tab opens Settings › Sources, the
+     list of configured sources (`BottomBar.kt`; `design/screens/Main.dc.html` has the same tab),
+     which could become this screen or be renamed for it.
    Needs a design pass on the Claude Design canvas first.
 3. **How many and in what order.** A cap (one row of chips fits about 3–4), manual reordering, or
    most-used first.
@@ -82,7 +99,8 @@ on the main screen; one tap starts it.
 7. **Volume on a group.** The group volume pill shows the loudest member, and dragging it scales
    every member by the same ratio. A saved group volume could work the same way: the loudest
    member is set to the saved value and the others keep their balance. Alternatively, save one
-   volume per member, or set every member to the same value (which loses the balance). Which one?
+   volume per member, or set every member to the same value (which loses the balance, as
+   `outputVolume` on a group does). Which one?
 8. **Volume details.** Should a start that fails roll the volume back? Should a shortcut with a
    saved volume also unmute a muted room, or leave mute alone (and master mute)? How does the
    creation form show "not set" next to a value: a switch plus the volume pill, or a pill with a

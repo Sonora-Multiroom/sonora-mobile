@@ -67,7 +67,7 @@ current state within 2 s of returning to the app
 **Note on the contract jump (0.1.34 → 0.1.38)**: besides the stream, `POST /api/v2/play` no longer
 lists 502 or 503 (refusals are 422 with a `reason` since 0.1.36), so the app's "link unreachable" and
 "service down" messages can no longer appear. This feature does not touch that call; adopting the
-reasons is [play-failure-reason](../../docs/backlog/play-failure-reason.md). `InputResponse` gains
+reasons is [play-failure-reason](../tiny/play-failure-reason.md). `InputResponse` gains
 `origin`, `playable` and `unplayableReason`, which the app ignores.
 
 ## Project Structure

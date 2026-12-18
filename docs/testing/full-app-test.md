@@ -4,7 +4,7 @@ A regression run of the whole app on a real phone against the real hub. Every fe
 `quickstart.md` checks only what that feature added, at the time it shipped. This script checks
 what the app does **today**, across every shipped feature, in one pass.
 
-**Covers**: `0.10.0-alpha` · **Hub API**: 0.1.38 · **Last updated**: 2026-12-14
+**Covers**: `0.10.1-alpha` · **Hub API**: 0.1.38 · **Last updated**: 2026-12-15
 
 Run it when the user asks for a "full app test", before a release, after a hub upgrade, and after
 a dependency update that touches Compose, Ktor or the generated client.
@@ -157,7 +157,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | S5 | `STREAM` on `GROUP` | Select `G1` with another source | Warning names the group; after Play the whole group playback stops |
 | S6 | `STREAM` on `SOLO` | Select `STREAM` + `SOLO` (from "Play in room" on `SOLO`, then again from "Play something") | "<STREAM> is already playing in <SOLO>"; Play is dimmed, announced disabled and sends nothing; another source or a link on `SOLO` enables it again |
 | S7 | — | Paste `LINK` → a room → Play | "Starting…", then Now Playing |
-| S8 | — | Paste `https://example.com/` → Play; then `SLOWLINK` | Screen stays, link and target kept, a plain message each time |
+| S8 | — | Paste `https://example.com/` → Play; then `SLOWLINK` | Screen stays, link and target kept, a plain message each time: the one for the hub's reason, never the reason code or the hub's own text. To see the reason, `curl -X POST $HUB/api/v2/play` with the same link and an **idle** room as `targetId` (`targetType` `SINGLE_OUTPUT`): a refused start still stops what plays there |
 | S9 | — | Type `hello world`, leave the field | No message while typing; then "Enter a web address (https://…)"; Play disabled |
 | S10 | `G1` off | Select `GROUP` | "Won't play in <G1> (turned off)"; turn `G1` back on |
 | S11 | — | Play on `LINK`, Close at once | Rooms; the playback appears, or a failure message shows there |
@@ -170,6 +170,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | S18 | Change source… open on `SOLO` with a source picked; then `PUT /outputs/SOLO/enabled {false}` | Look at the screen; turn `SOLO` back on | Within ~3 s the card dims, "<SOLO> is turned off" shows above Play and Play is disabled; after turning it on Play is enabled again with the same source. Close |
 | S19 | `STREAM` on `SOLO` | Change source… open; `DELETE` the route by `curl` | The "will stop" line goes within a refresh and no "Playback on … ended" notice appears; Play starts on the idle room; Back → Rooms, still no notice |
 | S20 | `STREAM` on `SOLO` | Change source… → paste `SLOWLINK` → Play | Existing failure message, screen stays; `SOLO` falls silent (the hub stops first); Close → the old Now Playing leaves with "Playback on <SOLO> ended" on Rooms |
+| S21 | — | Paste `https://soundcloud.com/forss` (a profile, not a track) → an idle room → Play | "The hub can't play this kind of link", not cut off; screen stays, link and target kept |
 
 ## RA. Radio stations
 

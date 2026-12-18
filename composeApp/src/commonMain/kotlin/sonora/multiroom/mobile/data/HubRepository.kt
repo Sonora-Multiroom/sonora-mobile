@@ -155,7 +155,7 @@ sealed interface HubError {
     data object Unexpected : HubError
 }
 
-/** The admission refusal reasons the hub sends in [HubError.Rejected.reason]. */
+/** The refusal reasons the hub sends in [HubError.Rejected.reason]. */
 object RefusalReason {
     /** The room carries as many playbacks as it can (API 0.1.21). */
     const val ROUTE_LIMIT_REACHED = "ROUTE_LIMIT_REACHED"
@@ -177,6 +177,30 @@ object RefusalReason {
 
     /** A room is rejoining the playback; clears by itself within moments (API 0.1.25). */
     const val ROUTE_CHANGING_OUTPUTS = "ROUTE_CHANGING_OUTPUTS"
+
+    /** The room's output cannot be opened until the hub is reconfigured and restarted (API 0.1.37). */
+    const val OUTPUT_UNREACHABLE = "OUTPUT_UNREACHABLE"
+
+    /** A newer command stopped the playback while it was starting (API 0.1.37). */
+    const val STOPPED_BY_COMMAND = "STOPPED_BY_COMMAND"
+
+    /** The playback ended while the request was handled (API 0.1.37). */
+    const val ROUTE_ENDED = "ROUTE_ENDED"
+
+    /** The playback is still starting (API 0.1.37). */
+    const val ROUTE_NOT_LIVE = "ROUTE_NOT_LIVE"
+
+    /** Nothing on the hub can play the source now (API 0.1.37). */
+    const val INPUT_UNPLAYABLE = "INPUT_UNPLAYABLE"
+
+    // Why a link could not be played, sent with 422 (API 0.1.36, 0.1.37).
+    const val INVALID_INPUT = "INVALID_INPUT"
+    const val UNSUPPORTED_RESOURCE = "UNSUPPORTED_RESOURCE"
+    const val PRIVATE_RESOURCE = "PRIVATE_RESOURCE"
+    const val BLOCKED_RESOURCE = "BLOCKED_RESOURCE"
+    const val UPSTREAM_UNAVAILABLE = "UPSTREAM_UNAVAILABLE"
+    const val UPSTREAM_AUTH_FAILED = "UPSTREAM_AUTH_FAILED"
+    const val UPSTREAM_PROTOCOL_ERROR = "UPSTREAM_PROTOCOL_ERROR"
 }
 
 fun interface HubRepositoryFactory {

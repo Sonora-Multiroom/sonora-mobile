@@ -237,7 +237,7 @@ places are all taken, and run the Rooms, Now Playing and Settings checks.
 - **Changes the hub cannot make while running** (rooms or groups added or removed in its configuration)
   arrive with the restart that applies them, so the reading after reconnecting covers them.
 - **Other additions in API 0.1.35–0.1.37** (reasons for a refused play or move) are a separate item,
-  [play-failure-reason](../../docs/backlog/play-failure-reason.md).
+  [play-failure-reason](../tiny/play-failure-reason.md).
 
 ## Dependencies
 

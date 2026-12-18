@@ -202,7 +202,7 @@ class MessagesTest {
     }
 
     @Test
-    fun onlyATurnedOffRefusalAsksForARefresh() {
+    fun aTurnedOffRefusalAsksForARefresh() {
         val turnedOffFailures = listOf(
             source(turnedOff("OUTPUT_DISABLED", "office")), source(turnedOff("GROUP_DISABLED")),
             source(turnedOff("ALL_MEMBERS_DISABLED")), source(turnedOff("INPUT_DISABLED")),
@@ -221,6 +221,79 @@ class MessagesTest {
     }
 
     private fun moveText(error: HubError) = actionErrorMessage(UserAction.Move("Bedroom"), "KissFM", error, roomName)
+
+    // ---- Why the hub refused (HUB-042, HUB-044) -----------------------------------------------
+
+    private val linkReasons = mapOf(
+        "INVALID_INPUT" to "That link isn't complete. Check it and try again.",
+        "UNSUPPORTED_RESOURCE" to "The hub can't play this kind of link",
+        "PRIVATE_RESOURCE" to "That link is private",
+        "BLOCKED_RESOURCE" to "The service doesn't allow this link to play here",
+        "UPSTREAM_UNAVAILABLE" to "Couldn't reach that service. Try again later.",
+        "UPSTREAM_AUTH_FAILED" to "The service turned the hub away. Try again later.",
+        "UPSTREAM_PROTOCOL_ERROR" to "The hub couldn't understand that service. Try again later.",
+    )
+
+    private fun unresolved(reason: String) = HubError.Rejected(422, null, reason, null)
+
+    @Test
+    fun aLinkThatCannotBeResolvedSaysWhy() {
+        for ((reason, text) in linkReasons) {
+            assertEquals(text, startText(StartKind.Link, unresolved(reason), linkNames), reason)
+        }
+    }
+
+    @Test
+    fun linkReasonsChangeNothingForASourceOrAStation() {
+        val station = StartNames("MANGORADIO", "Bedroom")
+        for (reason in linkReasons.keys) {
+            assertEquals("Couldn't start playback", startText(StartKind.Source, unresolved(reason), names), reason)
+            assertEquals("Couldn't start MANGORADIO", startText(StartKind.Station, unresolved(reason), station), reason)
+        }
+    }
+
+    @Test
+    fun aRefusedStartSaysWhy() {
+        for (kind in StartKind.entries) {
+            val text = { reason: String -> startText(kind, turnedOff(reason, "office"), names) }
+            assertEquals("The hub can't play to Office Speaker. Its setup needs fixing.", text("OUTPUT_UNREACHABLE"), kind.name)
+            assertEquals("Jazz24 was stopped by a newer command", text("STOPPED_BY_COMMAND"), kind.name)
+            assertEquals("Jazz24 ended before the request was done", text("ROUTE_ENDED"), kind.name)
+            assertEquals("Jazz24 is still starting. Try again once it plays.", text("ROUTE_NOT_LIVE"), kind.name)
+            assertEquals("The hub can't play Jazz24 right now", text("INPUT_UNPLAYABLE"), kind.name)
+        }
+    }
+
+    @Test
+    fun aRefusedStartWithoutASourceNameStillReads() {
+        val text = { reason: String -> startText(StartKind.Link, turnedOff(reason), linkNames) }
+        assertEquals("The hub can't play to Bedroom. Its setup needs fixing.", text("OUTPUT_UNREACHABLE"))
+        assertEquals("Playback was stopped by a newer command", text("STOPPED_BY_COMMAND"))
+        assertEquals("Playback ended before the request was done", text("ROUTE_ENDED"))
+        assertEquals("Playback is still starting. Try again once it plays.", text("ROUTE_NOT_LIVE"))
+        assertEquals("The hub can't play this right now", text("INPUT_UNPLAYABLE"))
+    }
+
+    @Test
+    fun aStoppedOrEndedStartAsksForARefresh() {
+        assertTrue(source(turnedOff("STOPPED_BY_COMMAND")).needsRefresh)
+        assertTrue(source(turnedOff("ROUTE_ENDED")).needsRefresh)
+        assertFalse(source(turnedOff("OUTPUT_UNREACHABLE")).needsRefresh)
+        assertFalse(link(unresolved("PRIVATE_RESOURCE")).needsRefresh)
+    }
+
+    @Test
+    fun aRefusedMoveSaysWhy() {
+        val text = { reason: String -> moveText(turnedOff(reason, "office")) }
+        assertEquals("The hub can't play to Office Speaker. Its setup needs fixing.", text("OUTPUT_UNREACHABLE"))
+        assertEquals("KissFM was stopped by a newer command", text("STOPPED_BY_COMMAND"))
+        assertEquals("KissFM ended before the request was done", text("ROUTE_ENDED"))
+        assertEquals("KissFM is still starting. Try again once it plays.", text("ROUTE_NOT_LIVE"))
+        assertEquals("The hub can't play KissFM right now", text("INPUT_UNPLAYABLE"))
+        assertEquals("Office Speaker can't play more at once", text("ROUTE_LIMIT_REACHED"))
+        assertEquals("KissFM is already playing in Office Speaker", text("INPUT_ALREADY_ON_OUTPUT"))
+        assertEquals("Bedroom can't play more at once", moveText(turnedOff("ROUTE_LIMIT_REACHED")))
+    }
 
     @Test
     fun aMoveRefusedForSomethingTurnedOffNamesIt() {
