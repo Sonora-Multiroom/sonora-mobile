@@ -74,8 +74,8 @@ shortcuts are republished only while the app reads the hub; one start at a time
 | Workflow: full app test | TASK | `docs/testing/full-app-test.md` updated as the last task, with the rows of [quickstart.md](quickstart.md) §2 |
 | Workflow: version | TASK | The first implementation commit sets `0.11.0-alpha`, `versionCode` 11 |
 
-Re-checked after Phase 1: no change. Two behaviours the spec does not cover are decided in research
-and need the user's agreement before implementation:
+Re-checked after Phase 1: no change. Two behaviours the spec did not cover were decided in research,
+agreed by the user on 2026-12-18 and added to the spec's Assumptions:
 - Direct share only from Android 10 ([R2](research.md#r2-direct-share-targets-are-sharing-shortcuts-api-29-and-later-only)).
 - The rooms and groups also appear in the launcher's long-press menu and open Start Playback for that
   target ([R4](research.md#r4-launcher-long-press-shows-the-targets-too-tapping-one-opens-start-playback-for-it)).
@@ -132,7 +132,6 @@ docs/testing/full-app-test.md, AGENTS.md, docs/backlog/ (close the two items)
 ## Implementation notes for tasks
 
 - Version bump first (`0.11.0-alpha`, `versionCode` 11), as AGENTS.md says.
-- Ask the user about the two decisions above before the Android tasks.
 - `PlaybackStarter.start` keeps its guard (one start at a time). Every caller passes an origin.
   `StartPlaybackViewModel` must not take over a `Done` that another origin started: today any open
   Start Playback reacts to `Done`.

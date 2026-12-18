@@ -5,6 +5,31 @@ the repository (read 2026-12-18), the previous Android app as described in
 [the backlog item](../../docs/backlog/share-link-to-room.md), and the Android documentation linked
 below.
 
+## R0. What the previous app did, and where this plan differs
+
+Read from `D:\projects-sonora\mobileapp` on 2026-12-18: `AndroidManifest.xml`, `res/xml/shortcuts.xml`,
+`ShareShortcutPublisher.kt`, `ShareTargetSupport.kt`, `MainActivity.kt`, its tests and its plan
+`specs/plan-dynamicShareTargetsWithSettings.prompt.md`. That app had minSdk 26, `androidx.core`
+1.10.1 and no `androidx.sharetarget`, and it played every share at once.
+
+| Topic | Previous app | This plan | Why |
+|---|---|---|---|
+| Share target | One `<share-target>` (`text/plain`, category `sonora.multiroom.mobile.SHARE_TARGET`), `meta-data` inside `<activity>` | Same, category `…category.SHARE_TARGET` | Kept; the category name only has to match |
+| Publishing | `setDynamicShortcuts`, long-lived, launcher icon, short and long label = name | Same | Kept |
+| Shortcut's own intent | `Intent.ACTION_DEFAULT` (its plan notes that `ACTION_SEND` keeps shortcuts out of the sheet) | `ACTION_DEFAULT` | Kept. `ACTION_DEFAULT` is the same action as `ACTION_VIEW`. See R4 |
+| Target back from a share | `EXTRA_SHORTCUT_ID`, prefix `output_` / `group_` stripped; the shortcut's extras are not merged into the send intent | `EXTRA_SHORTCUT_ID`, `<hubKey>\|room\|<id>` | The hub key: R3. Shortcut extras are not read for a share |
+| Link | Regex `https?://\S+`, `trimEnd('.', ',', ';', ':', ')', ']', '}')`; no link → error text | Same extraction; no link → the text goes to Start Playback | FR-002 and the "no address" edge case |
+| Intent filter | `ACTION_SEND`, `text/*` | `text/plain` | The sharing apps send `text/plain`; `text/*` would also accept files' text types the app cannot use |
+| Launch mode | `singleTop` | `singleTask` | R1 |
+| Older Android | Direct share only from API 29 (no `sharetarget` either) | Same | R2 |
+| Cap | 15, in the selection (`MAX_SHORTCUTS`, Select all / Deselect all) | No cap in the selection; publish truncates to `getMaxShortcutCountPerActivity` | Decided in the spec (FR-017a) |
+| When published | On every launch, after a successful `GET /api/outputs`; nothing on failure | On change of the offered list, while the session reads the hub; nothing on failure | FR-007 |
+| On a direct share | `POST /api/play` at once, with a host-name `displayName` | Idle → start with link and target only; busy → Start Playback | FR-010–FR-013 |
+| Launcher long-press | The shortcuts showed there; tapping one opened the app with an `ACTION_VIEW` intent it ignored | Opens Start Playback with that target | R4 |
+
+Its tests (`ShareTargetSupportTest`: first `http(s)` link in text, a non-`http` scheme gives nothing)
+are covered by the extraction tests in [data-model.md](data-model.md).
+
 ## R1. One activity, `singleTask`, shares through `onNewIntent`
 
 **Decision**: `MainActivity` gets an `ACTION_SEND` / `text/plain` intent filter and
@@ -19,8 +44,11 @@ second back stack over the same session (two holders, two Start Playbacks sharin
 of whatever the app showed") and FR-005: when the share started the task, finishing it returns to the
 app the link came from.
 
-**Alternatives**: `singleTop` (the old app). It only reuses an instance that is already on top of the
-*sharing app's* task, so a share from YouTube still creates a new instance. A separate transparent
+**Alternatives**: `singleTop` (the previous app; its plan says it makes "repeated shares reuse the
+existing instance"). It reuses only an instance already on top of the task the share starts in.
+A share sheet started from YouTube runs in YouTube's task, so a Sonora opened from the launcher
+earlier is not reused. That app had no back stack worth keeping, so it did not matter there. It
+does here: FR-004 asks for Start Playback on top of what the app showed. A separate transparent
 `ShareActivity` that forwards to `MainActivity`: one more component and an extra hop, for the same
 result.
 
@@ -38,14 +66,15 @@ shortcuts in the category `sonora.multiroom.mobile.category.SHARE_TARGET`, match
 **Rationale**: the Sharing Shortcuts API (Android 10) is the only way to offer direct-share targets.
 The older `ChooserTargetService` is deprecated since Android 11 and ignored from Android 12
 ([Provide Direct Share targets](https://developer.android.com/training/sharing/direct-share-targets)).
-`androidx.sharetarget` only backports to API 26–28, which none of the test phones run. User Story 1
+`androidx.sharetarget` only backports to API 26–28, which none of the test phones run. The previous
+app also had minSdk 26 and no `sharetarget`, so this is what users had before. User Story 1
 works on every version, so those phones keep a working flow with one more tap.
 
 **Alternatives**: add `androidx.sharetarget` 1.2.0 for API 26–28. It is a new dependency for a
 deprecated path on phones nobody here uses; it can be added later without other changes.
 
-**Note for the user**: this decision is not in the spec. It narrows Stories 2, 3 and 6 to Android 10
-and later.
+**Agreed by the user** (2026-12-18), now in the spec's Assumptions: Stories 2, 3 and 6 apply from
+Android 10 on.
 
 ## R3. Shortcut ids carry the hub, the kind and the id
 
@@ -68,7 +97,7 @@ cannot be reached.
 ## R4. Launcher long-press shows the targets too; tapping one opens Start Playback for it
 
 **Decision**: the shortcuts are not excluded from the launcher. Each carries its own intent
-(`ACTION_VIEW` to `MainActivity`, extra `sonora.multiroom.mobile.extra.TARGET` = the shortcut id),
+(`Intent.ACTION_DEFAULT`, that is `ACTION_VIEW`, to `MainActivity`, as the previous app did; extra `sonora.multiroom.mobile.extra.TARGET` = the shortcut id),
 because `EXTRA_SHORTCUT_ID` is not set when a shortcut is opened from the launcher. That intent opens
 Start Playback with the target selected and no link (Rooms' "Play in room" for rooms, the group
 selected for groups).
@@ -79,11 +108,13 @@ shortcut from being published at all on API ≤ 31, which would remove it from t
 Some entry in the long-press menu is therefore unavoidable on those versions, and it should do
 something useful.
 
+The previous app had the same long-press entries. Tapping one opened the app, which ignored the
+intent.
+
 **Alternatives**: exclude from the launcher on API 33+ only. Two behaviours depending on the Android
 version, for no gain. Have the launcher entry open Rooms: it would ignore which entry was tapped.
 
-**Note for the user**: the spec does not cover the long-press entries. This is the smallest useful
-behaviour.
+**Agreed by the user** (2026-12-18), now in the spec's Assumptions.
 
 ## R5. One shared function decides what offers, and one object publishes when it changes
 

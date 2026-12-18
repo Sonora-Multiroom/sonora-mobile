@@ -453,6 +453,12 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
 
 - **Android only.** An iOS Share Extension is a separate item for later. The shared logic is written
   so that it can use it (FR-023).
+- **Direct-share targets from Android 10 on** (agreed by the user, 2026-12-18). Below Android 10
+  they would need a mechanism that Android 12 and later ignore. On Android 8 and 9 the share sheet
+  offers *Sonora* only, and User Story 1 works there; the previous app behaved the same.
+- **The targets also appear in the launcher's long-press menu** (agreed by the user, 2026-12-18).
+  On Android 12 and older a target cannot be hidden there without leaving the share sheet too.
+  Tapping one opens Start Playback with that room or group selected and an empty link.
 - **No hub change.** The feature uses only requests the app already makes: reading the hub's state
   and starting a link (MOB-003). The hub supports every link the YouTube and SoundCloud apps share,
   including short ones (confirmed by the user, 2026-10-05).

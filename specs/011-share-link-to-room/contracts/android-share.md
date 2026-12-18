@@ -32,7 +32,7 @@ and `targetType` only (FR-013).
 | icon | the app's launcher icon (`@mipmap/ic_launcher`), for rooms and groups alike |
 | categories | `sonora.multiroom.mobile.category.SHARE_TARGET` |
 | long-lived | yes |
-| intent | `ACTION_VIEW`, component `MainActivity`, extra `sonora.multiroom.mobile.extra.TARGET` = the id ([R4](../research.md#r4-launcher-long-press-shows-the-targets-too-tapping-one-opens-start-playback-for-it)) |
+| intent | `Intent.ACTION_DEFAULT` (= `ACTION_VIEW`; never `ACTION_SEND`, which keeps the shortcut out of the sheet), component `MainActivity`, extra `sonora.multiroom.mobile.extra.TARGET` = the id ([R4](../research.md#r4-launcher-long-press-shows-the-targets-too-tapping-one-opens-start-playback-for-it)) |
 | rank | position in `offeredShareTargets` |
 
 - Set with `ShortcutManagerCompat.setDynamicShortcuts`, at most
@@ -46,7 +46,7 @@ and `targetType` only (FR-013).
 
 | Intent | How the app reads it | Becomes |
 |---|---|---|
-| `ACTION_SEND`, `text/plain`, no `EXTRA_SHORTCUT_ID` | `EXTRA_TEXT` (a `CharSequence`, may be missing) | `IncomingShare(text, null, coldStart)` → Start Playback with the link |
+| `ACTION_SEND`, `text/plain`, no `EXTRA_SHORTCUT_ID` | `getCharSequenceExtra(EXTRA_TEXT)` (may be missing) | `IncomingShare(text, null, coldStart)` → Start Playback with the link |
 | `ACTION_SEND`, `text/plain`, `EXTRA_SHORTCUT_ID` (API 29+) | `EXTRA_TEXT`, `EXTRA_SHORTCUT_ID` | `IncomingShare(text, id, coldStart)` → the direct-share decision |
 | `ACTION_VIEW` with `sonora.multiroom.mobile.extra.TARGET` | the extra | `IncomingShare("", id, coldStart, fromLauncher = true)` → Start Playback with the target |
 | `ACTION_MAIN` / launcher | nothing | the app as today |
