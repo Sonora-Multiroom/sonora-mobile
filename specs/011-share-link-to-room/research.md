@@ -17,7 +17,7 @@ Read from `D:\projects-sonora\mobileapp` on 2026-12-18: `AndroidManifest.xml`, `
 | Share target | One `<share-target>` (`text/plain`, category `sonora.multiroom.mobile.SHARE_TARGET`), `meta-data` inside `<activity>` | Same, category `…category.SHARE_TARGET` | Kept; the category name only has to match |
 | Publishing | `setDynamicShortcuts`, long-lived, launcher icon, short and long label = name | Same | Kept |
 | Shortcut's own intent | `Intent.ACTION_DEFAULT` (its plan notes that `ACTION_SEND` keeps shortcuts out of the sheet) | `ACTION_DEFAULT` | Kept. `ACTION_DEFAULT` is the same action as `ACTION_VIEW`. See R4 |
-| Target back from a share | `EXTRA_SHORTCUT_ID`, prefix `output_` / `group_` stripped; the shortcut's extras are not merged into the send intent | `EXTRA_SHORTCUT_ID`, `<hubKey>\|room\|<id>` | The hub key: R3. Shortcut extras are not read for a share |
+| Target back from a share | `EXTRA_SHORTCUT_ID`, prefix `output_` / `group_` stripped; the shortcut's extras are not merged into the send intent | `EXTRA_SHORTCUT_ID`, `<hubKey>:room:<id>` | The hub key: R3. Shortcut extras are not read for a share |
 | Link | Regex `https?://\S+`, `trimEnd('.', ',', ';', ':', ')', ']', '}')`; no link → error text | Same extraction; no link → the text goes to Start Playback | FR-002 and the "no address" edge case |
 | Intent filter | `ACTION_SEND`, `text/*` | `text/plain` | The sharing apps send `text/plain`; `text/*` would also accept files' text types the app cannot use |
 | Launch mode | `singleTop` | `singleTask` | R1 |
@@ -64,7 +64,7 @@ hub with no user action. So:
 - `onNewIntent` always reads it (the same flag check applies);
 - the decision is the pure function `readIncoming(IntentFields): IncomingShare?` in
   `domain/ShareIntent.kt`, tested first. `IntentFields` holds the action, the text, the shortcut id,
-  the launcher extra, the history flag, `restored` and `viaNewIntent`. The activity only copies these
+  the launcher extra, the history flag, `restored` and `coldStart`. The activity only copies these
   fields out of the `Intent`.
 
 Rotation recreates the activity with a saved state, so a rotation never reads the share again either
@@ -191,13 +191,19 @@ Only an open Start Playback ever consumes `Done`. So a start with no screen (a d
 leave `Done` behind for good: every later start would hit the guard, and the next Start Playback
 would jump to that playback. The starter therefore changes as follows:
 - The guard is `pending != null`: one start at a time, whatever its origin.
-- A screen start (`origin` `StartPlayback` or `Share`) passes an `owner` token (the view model). It
+- A screen start (`origin` `StartPlayback` or `Share`) passes an `owner` token: the Start Playback
+  entry's destination key, so that `AppNavigation` can detach it synchronously on system Back
+  (Navigation 3 clears the entry's view model only after the exit animation, too late for an answer
+  that arrives meanwhile). It
   reports through `attempt`, which now carries the owner: `Starting(owner)`, `Done(owner, …)`,
   `Failed(owner, …)`. A view model reacts only to its own token, and calls `consume()` only on it.
   `detach(owner)` detaches only that start. A detached start's outcome goes to Rooms, as today: a
   notice on failure, nothing on success.
 - A direct share calls the suspending `run(what, target, names): StartOutcome`, which never touches
-  `attempt`. `StartOutcome` is `Started(route, seq)` or `Failed(failure)`. The coordinator gets the
+  `attempt`. `StartOutcome` is `Started(route, seq)`, `Failed(failure)`, `Busy` (another start is
+  pending: `run` never waits, and sets `pending` before its first suspension, so a screen start and a
+  direct share cannot both pass the guard) or `Dropped` (the hub address changed while it ran; the
+  coordinator then does nothing). The coordinator gets the
   result itself, and a failure never becomes a notice (FR-014).
 
 *The pending start.* `PendingStart` holds what, target, names, origin and the hub address. It also
@@ -235,15 +241,22 @@ share replaces one that is still waiting. Then:
 1. `extractSharedLink(text)` (`domain/SharedLink.kt`, FR-002).
 2. No target (a share to *Sonora*) → it puts `SharedDraft(link, null, null, exitOnClose =
    coldStart)` into `SharedDrafts` and sends `OpenStartPlayback(shareId)`. A launcher entry does the
-   same with `SharedDraft("", target, null, exitOnClose = false)`.
-3. A target → if the session has no address, `decideDirectShare(null, …)` at once. Otherwise it
-   waits for a fresh snapshot (`awaitFreshSnapshot`, at most 5 s). Then `decideDirectShare(snapshot,
-   key, link)` (`domain/DirectShare.kt`, test-first) returns `StartNow(target, uri, names)` or
-   `OpenStartPlayback(link, target?)`.
+   same with `SharedDraft("", target, null, exitOnClose = coldStart)`.
+3. A target → it first waits until `session.state` is no longer `Initial`: on a cold start the
+   address is still being loaded, and the shortcut id can only be parsed against it. With no address,
+   `decideDirectShare(null, …)` at once. Otherwise it waits for a fresh snapshot
+   (`awaitFreshSnapshot`, at most 5 s), parses the id against the address of the state that gave
+   it, and calls `decideDirectShare(snapshot, key, link)` (`domain/DirectShare.kt`, test-first):
+   `StartNow(target, uri, names)` or `OpenStartPlayback(link, target?)`. If a start became pending
+   during the wait, the decision is stale: it waits again and decides on a new snapshot. A launcher
+   entry waits for the same state before its id is parsed.
 4. `StartNow` → command `ShowRooms`, `ShareUse.record(target)`, then
-   `starter.run(Link(uri), target, names)`. On `Failed` the coordinator puts
-   `SharedDraft(link, target, message, exitOnClose = false)` into `SharedDrafts` and sends
-   `OpenStartPlayback(shareId)` (FR-014).
+   `starter.run(Link(uri), target, names)`. On `Busy` it goes back to step 3. On `Dropped` it does
+   nothing. On `Failed` it puts `SharedDraft(link, target, message, exitOnClose = coldStart)` into
+   `SharedDrafts` and sends `OpenStartPlayback(shareId)` (FR-014), if a screen is visible
+   (`session.isHeld`). Otherwise it posts the failure to `AppMessages` as a detached start's failure, so
+   an old refusal does not open Start Playback the next time the user opens Sonora.
+   Every `OpenStartPlayback` decision of step 3 likewise carries `exitOnClose = coldStart` (FR-005).
 
 **The coordinator never holds the session** (`acquire`). A share brings the activity to the
 foreground, and its visible screen holds the session as every screen does; that screen's connect
@@ -264,7 +277,7 @@ replay would deliver it again after a rotation. `AppNavigation` collects the com
   pushes one otherwise. No start is pending at that point, because the coordinator waited.
 
 **Rationale**: the decision is shared code and pure (FR-010–FR-012, FR-023). The coordinator is the
-only place that turns a share into navigation, so the Android side only parses intents.
+only place that turns a share into navigation, so the Android side only copies intent fields.
 
 **Alternatives**: decide inside `StartPlaybackViewModel` (the start-now path never opens it). Decide
 in `MainActivity` (Android-only logic, against FR-023).

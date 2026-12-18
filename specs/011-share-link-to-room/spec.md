@@ -259,7 +259,9 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
 - **Shared text without a web address** (plain words, an email address): Start Playback opens with
   the text in the field and shows MOB-003's "Enter a web address (https://…)", since the text came
   in like a paste. A direct share of such text starts nothing and opens Start Playback the same way,
-  with the target selected.
+  with the target selected. Only an explicit `http`/`https` address in the shared text can start
+  directly: a single word or a link without a scheme ("youtu.be/abc") opens Start Playback with the
+  target selected, even though the field would accept it (decided 2026-12-18).
 - **Shared text with several links**: the first `http`/`https` address is used.
 - **A link without a scheme** inside the text ("youtu.be/abc"): not recognised as a link, so the
   whole text goes into the field, where MOB-003's own rule (add `https://`) applies.
@@ -454,6 +456,9 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
 
 - **Android only.** An iOS Share Extension is a separate item for later. The shared logic is written
   so that it can use it (FR-023).
+- **Close after a share that started the app returns to the sharing app**, whether Start Playback
+  opened because the target was busy, gone or unreadable, or because a direct start failed
+  (FR-005, decided 2026-12-18).
 - **The "Play from other apps" row is always shown** (decided 2026-12-18, while analysing the
   tasks). While the app knows no rooms or groups (no hub address, or nothing read yet), the row
   leaves out its count line, and the screen it opens lists nothing.

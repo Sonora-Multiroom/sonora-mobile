@@ -18,7 +18,9 @@ do it.
 - US4 (the "Starting…" card) comes before US2: a direct share is confirmed by that card.
 - US6 (publishing the targets) comes before US2: without published targets there is nothing to
   share to.
-- US2 and US3 ship together: US3 is the guard that keeps a share from replacing what plays.
+- US2 and US3 ship together, and the busy guard (US3's rule) is written into the decision in the
+  same tasks as the idle rule (T034, T035). So no commit, and no CI build of one, can start a direct
+  share on a room that plays.
 
 ## Phase 1: Setup
 
@@ -35,21 +37,21 @@ Start Playback consumes `Done`. A start with no screen would wedge it
 - [ ] T004 Create `MAIN/domain/PendingStartMatch.kt` with `PendingStart`, `StartOrigin { StartPlayback, Share, DirectShare }` and `startedRoute`. `PendingStart` fields, verbatim from the data model: `what: StartWhat`, `target: Target`, `names: StartNames` ("names.source null for a link"), `origin: StartOrigin`, `address: HubAddress` ("the hub it was sent to"), `owner: Any?` ("the screen waiting for it; null for a direct share"), `routeId: String? = null` ("set when the hub answered with a route"), `answeredAfterSeq: Long? = null`. Move the matching of `findStarted` out of `MAIN/ui/session/PlaybackStarter.kt` into `startedRoute`, and have the starter's recovery call it (makes T003 pass, `PlaybackStarterTest` stays green)
 - [ ] T005 Write the starter tests in `TEST/ui/session/PlaybackStarterTest.kt`; update the existing ones to pass an owner:
   - `pending` is set when a start is sent. It holds what, target, names, origin, the session's address and the owner. It gains the `routeId` when the hub answers. It returns to null at the first session state that lists that route or comes from a read started after the answer (the existing fence rule). It returns to null at once on failure, and when the session's address changes (that start's outcome is then dropped).
-  - `start` is refused while `pending != null`, whatever the origin. Two `run` calls in a row both start, the second after the first has finished.
+  - `start` is refused while `pending != null`, whatever the origin. `run` never waits: while `pending != null` it returns `StartOutcome.Busy` at once and sends nothing. `run` sets `pending` before its first suspension, so a `start` called right after it is refused.
   - `attempt` carries the owner. `detach(ownerA)` while B's start is pending changes nothing for B. A detached failure posts the Rooms notice, as today. A detached success posts nothing.
-  - `run(what, target, names)` returns `StartOutcome.Started(route, seq)` or `StartOutcome.Failed(failure)`. It never writes `attempt`, never posts a notice, and recovers after a timeout as `start` does.
+  - `run(what, target, names)` returns `StartOutcome.Started(route, seq)` or `StartOutcome.Failed(failure)`. It never writes `attempt`, never posts a notice, and recovers after a timeout as `start` does. When the session's address changes while it runs, it returns `StartOutcome.Dropped`.
   - After a successful `run`, `attempt` is still null: a Start Playback opened then is not wedged, and does not jump to that playback.
   - A `run` failure while a Start Playback is open leaves that screen's `attempt` untouched.
 - [ ] T006 Rework `MAIN/ui/session/PlaybackStarter.kt` as [research R7](research.md#r7-the-pending-start-lives-in-playbackstarter) says:
   - Add `pending: StateFlow<PendingStart?>`, and make the guard `pending != null`.
   - `start(what, target, names, origin, owner: Any)`. `StartAttempt.Starting/Done/Failed` gain `owner`. `consume(owner)` and `detach(owner)` act only when the current attempt has that owner. Remove the global `detached`.
-  - Add `suspend fun run(what, target, names): StartOutcome` for a direct share. It shares the request, recovery and 404 handling with `start` (one private suspend function that returns the outcome).
+  - Add `suspend fun run(what, target, names): StartOutcome` (`Started`, `Failed`, `Busy`, `Dropped`) for a direct share. It shares the request, recovery and 404 handling with `start` (one private suspend function that returns the outcome).
   - Watch `session.state` to clear `pending` by the rule in T005.
   - Update the class comment (makes T005 pass).
 - [ ] T007 Adapt the starter's callers:
-  - `MAIN/ui/startplayback/StartPlaybackViewModel.kt` passes itself as the owner, reacts only to attempts with its owner, and calls `consume(this)` / `detach(this)`. It also calls `starter.detach(this)` in `onCleared()`.
-  - `MAIN/ui/nav/AppNavigation.kt`: remove `graph.starter.detach()` from `onBack`. Popping the entry clears its view model, which now detaches.
-  - Update `TEST/ui/startplayback/StartPlaybackViewModelTest.kt`. Add a test that closing a Start Playback while another owner's start is pending does not detach that start.
+  - The owner token is the Start Playback entry's destination key (`Destination.StartPlayback`), passed into `StartPlaybackViewModel`. The view model reacts only to attempts with that owner, and calls `consume(owner)` / `detach(owner)`; it also detaches in `onCleared()`.
+  - `MAIN/ui/nav/AppNavigation.kt`: in `onBack`, replace `graph.starter.detach()` with `(backStack.top as? Destination.StartPlayback)?.let(graph.starter::detach)`, before `pop()`. The detach must stay synchronous: Navigation 3 clears the entry's view model only after the exit animation, and a refusal answered meanwhile would be shown on the vanishing screen instead of as the Rooms notice.
+  - Update `TEST/ui/startplayback/StartPlaybackViewModelTest.kt`. Add tests: closing a Start Playback while another owner's start is pending does not detach that start; after `detach(owner)` and before `onCleared`, a failure posts the Rooms notice and is not shown on the screen.
 
 **Checkpoint**: all tests pass; the app behaves as before.
 
@@ -59,7 +61,7 @@ Start Playback consumes `Done`. A start with no screen would wedge it
 
 **Independent test**: quickstart rows 1–6 and 23.
 
-- [ ] T008 [P] [US1] Write `TEST/domain/SharedLinkTest.kt` for `extractSharedLink(text)` ([data-model.md](data-model.md) table). Cover:
+- [ ] T008 [P] [US1] Write `TEST/domain/SharedLinkTest.kt` for `extractSharedLink(text): SharedLink` ([data-model.md](data-model.md) table). `explicit` is true exactly when an `http(s)` address was found. Cover:
   - title then link → the link only;
   - several links → the first;
   - `HTTPS://` in any case;
@@ -70,7 +72,7 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   - no `http(s)` address (plain words, `youtu.be/abc`, an e-mail address) → the whole text, trimmed;
   - empty or blank → `""`;
   - nothing inside the address is rewritten (query and fragment kept).
-- [ ] T009 [P] [US1] Create `MAIN/domain/SharedLink.kt` with `extractSharedLink` (makes T008 pass)
+- [ ] T009 [US1] Create `MAIN/domain/SharedLink.kt` with `SharedLink(text, explicit)` and `extractSharedLink` (makes T008 pass)
 - [ ] T010 [P] [US1] Write `TEST/domain/ShareIntentTest.kt` for `readIncoming(IntentFields)` ([data-model.md](data-model.md) "Reading the intent"). The result is null when:
   - `restored` is true;
   - `launchedFromHistory` is true;
@@ -90,9 +92,9 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   - a command sent before anyone collects arrives once;
   - a second collector after the first one finished gets nothing old;
   - two commands arrive in order.
-- [ ] T013 [P] [US1] Create `MAIN/ui/session/AppCommands.kt`: `sealed interface AppCommand { data object ShowRooms; data class OpenStartPlayback(val shareId: Long) }`, backed by `Channel<AppCommand>(Channel.BUFFERED)` and exposed as `val commands: Flow<AppCommand> = channel.receiveAsFlow()`, with `fun send(command)` using `trySend` (makes T012 pass)
+- [ ] T013 [US1] Create `MAIN/ui/session/AppCommands.kt`: `sealed interface AppCommand { data object ShowRooms; data class OpenStartPlayback(val shareId: Long) }`, backed by `Channel<AppCommand>(Channel.BUFFERED)` and exposed as `val commands: Flow<AppCommand> = channel.receiveAsFlow()`, with `fun send(command)` using `trySend` (makes T012 pass)
 - [ ] T014 [P] [US1] Write `TEST/ui/session/SharedDraftsTest.kt` and extend `TEST/ui/nav/AppBackStackTest.kt`:
-  - `SharedDrafts.put(draft)` returns increasing ids;
+  - `SharedDrafts.put(draft)` returns increasing ids, the first one taken from the clock (milliseconds), so an id saved before process death is never handed out again;
   - `take(id)` returns the draft once;
   - `exitsOnClose(id)` keeps answering after `take`;
   - an unknown id gives null and false;
@@ -109,6 +111,7 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   - an invalid text shows "Enter a web address (https://…)";
   - the draft survives a new view model built on the same `SavedStateHandle` (rotation);
   - the draft is taken once;
+  - the message is removed from the saved state once the user changes the link, source or target, or taps Play, so it does not come back after process death;
   - `exitOnClose` makes Close report `StartExit.ExitApp`;
   - a share-opened screen passes origin `Share`, and others pass `StartPlayback`.
 - [ ] T017 [US1] Implement the draft in `MAIN/ui/startplayback/StartPlaybackViewModel.kt`:
@@ -120,9 +123,10 @@ Start Playback consumes `Done`. A start with no screen would wedge it
 - [ ] T018 [US1] Write `TEST/ui/session/ShareCoordinatorTest.kt` for a share without a target:
   - `OpenStartPlayback` comes with a draft holding the extracted link and `exitOnClose = coldStart`;
   - a share sent while `starter.pending != null` waits, and is handled once it clears;
+  - a share sent while `session.state` is `Initial` waits until the address is known;
   - a newer waiting share replaces an older waiting one;
   - nothing is sent to the hub.
-- [ ] T019 [US1] Create `MAIN/ui/session/ShareCoordinator.kt`, app-scoped, with `fun receive(share: IncomingShare)`. Shares are handled one at a time, each after `starter.pending` is null ([research R8](research.md#r8-the-share-coordinator-decides-navigates-and-reports-use)). For no shortcut id, put a draft in `SharedDrafts` and send `OpenStartPlayback(id)`. A shortcut id is treated as no target until T030 and T037. Wire it in `MAIN/AppGraph.kt` (makes T018 pass)
+- [ ] T019 [US1] Create `MAIN/ui/session/ShareCoordinator.kt`, app-scoped, with `fun receive(share: IncomingShare)`. Shares are handled one at a time, each after `starter.pending` is null, and after `session.state` is no longer `Initial` ([research R8](research.md#r8-the-share-coordinator-decides-navigates-and-reports-use)). For no shortcut id, put a draft in `SharedDrafts` and send `OpenStartPlayback(id)`. A shortcut id is treated as no target until T030 and T037. Wire it in `MAIN/AppGraph.kt` (makes T018 pass)
 - [ ] T020 [US1] Write and pass `TEST/ui/session/SettingsNavigatorTest.kt` / `TEST/ui/settings/SettingsViewModelTest.kt` cases for `SettingsNavigator.dismissOverlays()`:
   - an open hub-address sheet closes without saving;
   - an open confirmation is cancelled as Back would.
@@ -132,7 +136,7 @@ Start Playback consumes `Done`. A start with no screen would wedge it
   - `ShowRooms` → `backStack.selectTab(Destination.Rooms)`.
 - [ ] T021 [US1] Android entry ([contract](contracts/android-share.md)):
   - In `androidApp/src/main/AndroidManifest.xml`, give `MainActivity` `android:launchMode="singleTask"` and an intent filter for `android.intent.action.SEND`, category `DEFAULT`, `mimeType="text/plain"`.
-  - In `DROID/MainActivity.kt`, `onCreate` fills `IntentFields` from `intent` with `restored = savedInstanceState != null`, `coldStart = true` and `launchedFromHistory` from `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`. `onNewIntent` does the same with `restored = false` and `coldStart = false`. Text is read with `getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()`, the shortcut id with `getStringExtra(Intent.EXTRA_SHORTCUT_ID)` (API 29+, null below).
+  - In `DROID/MainActivity.kt`, `onCreate` fills `IntentFields` from `intent` with `restored = savedInstanceState != null`, `coldStart = true` and `launchedFromHistory` from `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`. `onNewIntent` does the same with `restored = false` and `coldStart = false`. Text is read with `getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()`, the shortcut id with `getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID)` (the compat constant, which needs no API check on minSdk 26; only API 29+ sends it).
   - Any non-null `readIncoming(...)` goes to `graph.shareCoordinator.receive`.
   - Run `./gradlew :androidApp:assembleDebug`.
 
@@ -159,14 +163,14 @@ repeat it.
   - the card appears when `starter.pending` is set and leaves when it clears, with the same snapshot instance;
   - two equal (snapshot, pending) pairs build once;
   - a pending start whose `address` is not the session's address shows no card. The view model passes `pending` only when `pending.address == s.address`, and null otherwise.
-- [ ] T025 [US4] In `MAIN/ui/rooms/RoomsViewModel.kt`, take the `PlaybackStarter`, combine `starter.pending` into `state`, and cache the build on (snapshot, pending). Update `roomsViewModel()` in `MAIN/AppGraph.kt` (makes T024 pass)
+- [ ] T025 [US4] In `MAIN/ui/rooms/RoomsViewModel.kt`, take the `PlaybackStarter`, combine `starter.pending` into `state`, and cache the build on (snapshot, pending). Update `roomsViewModel()` in `MAIN/AppGraph.kt` and the view model's construction in `TEST/ui/rooms/RoomsViewModelControlsTest.kt` (makes T024 pass)
 - [ ] T026 [P] [US4] Add to `TEST/ui/theme/ContrastTest.kt` the pairs `text`, `textSoft` and the link kind's icon colour `#FF8A5B` on `surfaceSunken` `#121418`, each at least 4.5:1 for text (3:1 for the icon). Add `val surfaceSunken: Color = Color(0xFF121418)` to `MAIN/ui/theme/Tokens.kt` ([research R13](research.md#r13-the-starting-cards-colour-is-a-token))
 - [ ] T027 [US4] Create `MAIN/ui/rooms/StartingCard.kt` from `design/screens/RoomsStarting.dc.html`:
   - radius 22, a dashed 1 dp `sheetHandle` outline on `surfaceSunken`, and the kind tile;
   - the title in Sora 17 sp, then "<what> · Starting…" in `textSoft`;
   - a pulse that stops when animations are off, read as `MarqueeText` reads it;
   - no Stop, no Pause, no volume pill, no member line, and nothing that looks like progress;
-  - `semantics { liveRegion = Polite }`, with the content description "Starting <what> in <title>";
+  - `semantics { liveRegion = Polite }`, with the content description "Starting <what> in <title>", where `<what>` is "a link" for a link (canvas: "Starting a link in Bedroom") and the source's or station's name otherwise;
   - drawn stale with the rest when the connection is stale.
 
   Show it first in the Now playing list in `MAIN/ui/rooms/RoomsScreen.kt`.
@@ -196,9 +200,7 @@ repeat it.
   - turned-off ones are out even when selected;
   - order: `recent` first, in its order, then by name case-insensitively, then by key;
   - a rename shows the new name.
-
-  Also in this file, the launcher case of T018: `fromLauncher` with a valid id → a draft with an empty link and that target.
-- [ ] T030 [US6] Create `MAIN/domain/ShareTargets.kt` with `ShareTargetKey`, `storeKey`, `shareTargetId`, `parseShareTargetId`, `hubKeyOf` (a stable hash of `HubAddress.baseUrl`; `String.hashCode()` is not stable across platforms, so use FNV-1a 64 written out, as lowercase hex), `ShareTarget(key, name)` and `offeredShareTargets`. In `ShareCoordinator`, map a launcher entry's id to its target (makes T029 pass)
+- [ ] T030 [US6] Create `MAIN/domain/ShareTargets.kt` with `ShareTargetKey`, `storeKey`, `shareTargetId`, `parseShareTargetId`, `hubKeyOf` (a stable hash of `HubAddress.baseUrl`; `String.hashCode()` is not stable across platforms, so use FNV-1a 64 written out, as lowercase hex), `ShareTarget(key, name)` and `offeredShareTargets`. Makes T029 pass. Then add to `TEST/ui/session/ShareCoordinatorTest.kt`, see it fail, and implement in `ShareCoordinator`: a launcher entry (`fromLauncher`) with a valid id → a draft with an empty link, that target and `exitOnClose = coldStart`; the same when it arrives while `session.state` is `Initial` and the address is loaded afterwards (a cold start from the launcher); an id for another hub → no target
 - [ ] T031 [P] [US6] Write `TEST/ui/session/ShareTargetSyncTest.kt` with a fake `ShareTargetPublisher` (`maxCount`, `publish(list)`, `clear()`, `reportUsed(id)`):
   - publishes on the first snapshot;
   - republishes when the set of (key, name) in the first `maxCount` changes (rename, add, turn off or on);
@@ -207,7 +209,7 @@ repeat it.
   - calls `clear()` when the session has no address;
   - never clears or publishes while the hub is unreachable (stale snapshot or none);
   - publishes the new hub's targets after an address change.
-- [ ] T032 [US6] Create `MAIN/ui/session/ShareTargetSync.kt` and the `ShareTargetPublisher` interface ([research R5](research.md#r5-one-shared-function-decides-what-offers-and-one-object-publishes-when-it-changes)). It collects `session.state` in the app scope, using a `Live` snapshot only, with an empty selection until US5. Add `ShareTargetPublisher` as an optional `AppGraph` constructor parameter (null in tests and on iOS). Pass a no-op in `composeApp/src/iosMain/kotlin/sonora/multiroom/mobile/MainViewController.kt` (makes T031 pass)
+- [ ] T032 [US6] Create `MAIN/ui/session/ShareTargetSync.kt` and the `ShareTargetPublisher` interface ([research R5](research.md#r5-one-shared-function-decides-what-offers-and-one-object-publishes-when-it-changes)). It collects `session.state` in the app scope, using a `Live` snapshot only, with an empty selection until US5. Add `publisher: ShareTargetPublisher? = null` to `AppGraph`'s primary constructor and to its public `(dataStorePath, clientIdPath)` constructor. Tests and iOS leave it null; the sync does nothing without a publisher (makes T031 pass)
 - [ ] T033 [US6] Android publisher ([contract](contracts/android-share.md)):
   - Create `androidApp/src/main/res/xml/shortcuts.xml` with the `<share-target>` (`targetClass` `sonora.multiroom.mobile.android.MainActivity`, `text/plain`, category `sonora.multiroom.mobile.category.SHARE_TARGET`), and add `<meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />` to the activity.
   - Create `DROID/ShortcutSharePublisher.kt`: below API 29 every call does nothing. Otherwise `maxCount` = `ShortcutManagerCompat.getMaxShortcutCountPerActivity`, and `publish` calls `setDynamicShortcuts`, one `ShortcutInfoCompat` per target with:
@@ -220,7 +222,7 @@ repeat it.
     - intent `Intent(Intent.ACTION_DEFAULT)` with component `MainActivity` and extra `sonora.multiroom.mobile.extra.TARGET` = the id.
 
     `clear` calls `removeAllDynamicShortcuts`, and `reportUsed` calls `reportShortcutUsed`.
-  - Pass it from `DROID/SonoraApplication.kt`. Make `MainActivity` read `ACTION_VIEW` with that extra (T021 fields).
+  - Pass it from `DROID/SonoraApplication.kt` through the public `AppGraph(dataStorePath, clientIdPath, publisher)` constructor. Make `MainActivity` read `ACTION_VIEW` with that extra (T021 fields).
   - Run `./gradlew :androidApp:assembleDebug`.
 
 **Checkpoint**: on Android 10+ the share sheet lists the turned-on rooms and groups; a launcher
@@ -228,44 +230,44 @@ long-press entry opens Start Playback for it.
 
 ## Phase 6: User Story 2 - Share straight to an idle room or group (P1)
 
-**Goal**: a direct share to an idle, playable target starts at once and shows on Rooms.
+**Goal**: a direct share to an idle, playable target starts at once and shows on Rooms; to any
+other target it opens Start Playback prefilled. The decision has the busy guard from its first
+commit.
 
 **Independent test**: quickstart rows 8, 9, 12, 18, 19, 22, 24 and 25.
 
-- [ ] T034 [P] [US2] Write `TEST/domain/DirectShareTest.kt` for `decideDirectShare(snapshot, key, link)`. Cover these rows of the data model's table; the busy rows come in T038:
+- [ ] T034 [P] [US2] Write `TEST/domain/DirectShareTest.kt` for `decideDirectShare(snapshot, key, link: SharedLink)`, every row of the data model's table:
   - `snapshot == null` → Open, keeping the target when the key parsed;
   - key null → Open with no target;
   - target not in the snapshot → Open with no target;
   - turned off, not connected, or a group with no playable room → Open with no target;
   - link not `Valid` → Open with the target;
+  - not `explicit` → Open with the target, even when `checkLink` accepts it: a single word ("Despacito", which `checkLink` turns into `https://Despacito`) and `youtu.be/abc`;
   - an idle room or group → `StartNow(target, uri = LinkCheck.Valid.uri, names)`, where `names.source` is null and `names.target` is the name;
-  - a muted idle room, or master mute on → StartNow.
-- [ ] T035 [US2] Create `MAIN/domain/DirectShare.kt` with `DirectShareDecision` and `decideDirectShare` (makes T034 pass; until T039 an occupied target still gives StartNow, so do not ship between T035 and T039)
+  - a muted idle room, or master mute on → StartNow;
+  - busy (US3), each → Open with the target: a room with a playing, starting or paused route, or an announcement ([research R9](research.md#r9-idle-for-a-direct-share)); a room covered by a group route; a group one of whose rooms plays on its own; a group with its own route; the same link already playing there. A route that is `Stopped` does not make the target busy.
+- [ ] T035 [US2] Create `MAIN/domain/DirectShare.kt` with `DirectShareDecision` and `decideDirectShare`. The busy rule goes through `routesByRoom(snapshot)` from `MAIN/domain/PlaybackRules.kt`, the one place that decides what plays on a room (makes T034 pass)
 - [ ] T036 [US2] Extend `TEST/ui/session/ShareCoordinatorTest.kt` for a direct share:
-  - with no address (`SessionState.NoAddress`) → Open at once, without waiting 5 s;
+  - with no address (`SessionState.NoAddress`) → Open at once, without waiting 5 s, also when the share arrived while the state was still `Initial`;
+  - the shortcut id is parsed against the address of the state that gave the snapshot, not the one current when the share arrived;
   - otherwise it waits for `awaitFreshSnapshot()` (at most 5 s) and **never calls `session.acquire()`**; with no screen holding the session (the app left at once) no read happens, the result is null, and the share opens Start Playback prefilled with nothing started;
   - StartNow → `ShowRooms`, then `ShareUse.record(target)` once, then `starter.run(Link(uri), target, names)`;
-  - `Failed` → `OpenStartPlayback` with a draft holding the link, the target, the message from `startFailureMessage(failure)` and `exitOnClose = false`, with no notice posted. In `StartPlaybackViewModelTest`, that draft leaves Play enabled wherever Start Playback would enable it after the same failure (FR-014);
-  - `Started` → nothing more;
-  - two direct shares in a row → the second runs after the first's pending start clears;
+  - `Failed` while a screen is visible (`session.isHeld`) → `OpenStartPlayback` with a draft holding the link, the target, the message from `startFailureMessage(failure)` and `exitOnClose = coldStart`, with no notice posted. `Failed` while no screen is visible → the failure is posted to `AppMessages`, and no command is sent. In `StartPlaybackViewModelTest`, that draft leaves Play enabled wherever Start Playback would enable it after the same failure (FR-014);
+  - `Started` → nothing more; `Dropped` → nothing more;
+  - two direct shares in a row → the second is decided only after the first's pending start clears, on a fresh snapshot of its own;
+  - a screen start begins while the coordinator waits for the snapshot → it does not call `run` on that decision; it waits for the start to clear and decides again on a new snapshot. The same when `run` returns `Busy`;
   - an id for another hub → Open with no target.
-- [ ] T037 [US2] Implement the direct-share path in `MAIN/ui/session/ShareCoordinator.kt`, and create `MAIN/ui/session/ShareUse.kt` (`record(target)` → `publisher?.reportUsed(shareTargetId(...))`; the store is added in T045). Make the start in a share-opened Start Playback call `ShareUse.record` too, with a test in `StartPlaybackViewModelTest` (makes T036 pass)
+- [ ] T037 [US2] Add `val isHeld: Boolean` to `MAIN/ui/session/HubSession.kt` (true while at least one screen holds the session), with a test in `TEST/ui/session/HubSessionTest.kt`. Implement the direct-share path in `MAIN/ui/session/ShareCoordinator.kt`, and create `MAIN/ui/session/ShareUse.kt` (`record(target)` → `publisher?.reportUsed(shareTargetId(...))`; the store is added in T045). Make the start in a share-opened Start Playback call `ShareUse.record` too, with a test in `StartPlaybackViewModelTest` (makes T036 pass)
 
 ## Phase 7: User Story 3 - Share to a busy target, and confirm what will stop (P1)
 
-**Goal**: a direct share never replaces what plays; it opens Start Playback prefilled.
+**Goal**: a direct share never replaces what plays; it opens Start Playback prefilled, and Close
+leads back where the share came from.
 
 **Independent test**: quickstart rows 10 and 11.
 
-- [ ] T038 [P] [US3] Add the busy rows to `TEST/domain/DirectShareTest.kt`, each → Open with the target:
-  - a room with a playing, starting or paused route, or an announcement ([research R9](research.md#r9-idle-for-a-direct-share));
-  - a room covered by a group route;
-  - a group one of whose rooms plays on its own;
-  - a group with its own route;
-  - the same link already playing there.
-
-  A route that is `Stopped` does not make the target busy.
-- [ ] T039 [US3] Implement the busy rule in `MAIN/domain/DirectShare.kt` through `routesByRoom(snapshot)` from `MAIN/domain/PlaybackRules.kt`, the one place that decides what plays on a room (makes T038 pass)
+- [ ] T038 [US3] Add to `TEST/ui/session/ShareCoordinatorTest.kt`: every `OpenStartPlayback` decision (busy, gone, cannot play, not explicit, state unreadable) sends a draft with the link's `text`, the target as decided and `exitOnClose = coldStart` (FR-005), and never calls `starter.run`; ten busy shares in a row send nothing to the hub (SC-003)
+- [ ] T039 [US3] Make T038 pass in `MAIN/ui/session/ShareCoordinator.kt`
 - [ ] T040 [US3] Add a `StartPlaybackViewModelTest` case: a draft with a busy target shows the "will stop" line, or "<source> is already playing in <target>"; nothing is sent until Play. Fix the view model if it fails
 
 **Checkpoint**: US2 and US3 together are shippable; quickstart rows 8–12 and 18–19.
@@ -300,6 +302,7 @@ long-press entry opens Start Playback for it.
   - a selected and turned-off row draws its switch on and dimmed (alpha 0.5), with "Off · not offered while off";
   - a row not selected and turned off has the switch off and the name muted;
   - toggling calls `setSelected` and changes nothing on the hub (the test checks no hub call);
+  - the view model holds the session while the screen is visible (`onVisible` → `session.acquire()`, `onHidden` → `release()`, as the other screens do), so names and "Off" states stay current and a cold open gets a snapshot;
   - each switch's content description names the room or group and says that it is offered when a link is shared from another app (FR-017), for example "Kitchen, offered when you share a link from another app"; the switch's state is announced by its role;
   - each row's touch target is at least 44 dp tall.
 - [ ] T047 [US5] Add `Destination.ShareTargets` (encoded `share-targets`, with an `AppBackStackTest` round trip) and its entry in `MAIN/ui/nav/AppNavigation.kt`. Add `MAIN/ui/settings/PlayFromAppsRow.kt` below `HubRowView` in `MAIN/ui/settings/SettingsScreen.kt`, from `design/screens/SettingsShare.dc.html`: a share icon, "Play from other apps", and "<selectedCount> of <total> rooms and groups offered", opening `ShareTargets`, with a touch target of at least 44 dp. Add its state to `SettingsViewModel` with a test. The row is always shown; while there is no snapshot (no address, or nothing read yet) it leaves out the count line (spec Assumptions)
@@ -341,7 +344,7 @@ all stories → T051 → T052; T051 → T053
 - In Phase 2: T004 before T006; T006 before T007.
 - In US1: T011 before T019 and T021; T013 and T015 before T017, T019 and T020.
 - US4 needs only Phase 2 and T015 (destinations); it may run beside US6.
-- T035 must not ship without T039 (busy guard).
+- T034/T035 hold the busy guard, so every commit from T037 on is safe to install.
 - T045 needs T032 and T037.
 - T053 needs no hub: a cloud session may do it right after T051.
 

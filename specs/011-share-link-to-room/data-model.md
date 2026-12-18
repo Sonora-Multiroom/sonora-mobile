@@ -7,18 +7,20 @@ or a group, independent of the hub: `room:<id>` or `group:<id>`.
 
 ## Shared text → link (`domain/SharedLink.kt`)
 
-`extractSharedLink(text: String): String`
+`extractSharedLink(text: String): SharedLink` with
+`data class SharedLink(val text: String, val explicit: Boolean)`. `explicit` is true when an
+`http(s)` address was found; only then may a direct share start without a tap.
 
 | Input | Result |
 |---|---|
-| Text containing `http://` or `https://` (scheme in any case) | The first such address, up to the first whitespace, with trailing punctuation removed (repeatedly): `.` `,` `;` `:` always; `)` `]` `}` only while the address holds more of it than of its opening bracket |
-| No such address | The whole text, trimmed |
-| Empty or blank | `""` |
+| Text containing `http://` or `https://` (scheme in any case) | `explicit = true`; `text` = the first such address, up to the first whitespace, with trailing punctuation removed (repeatedly): `.` `,` `;` `:` always; `)` `]` `}` only while the address holds more of it than of its opening bracket |
+| No such address | `explicit = false`; the whole text, trimmed |
+| Empty or blank | `explicit = false`; `""` |
 
 Examples: `(see https://x.org/a).` → `https://x.org/a`; `https://en.wikipedia.org/wiki/Foo_(bar)` stays
 whole.
 
-The result goes through `checkLink` unchanged (MOB-003). Nothing in the address is rewritten
+`text` goes through `checkLink` unchanged (MOB-003). Nothing in the address is rewritten
 (FR-003).
 
 ## Share target key and shortcut id (`domain/ShareTargets.kt`)
@@ -106,7 +108,7 @@ data class ShareSelectionContent(val rooms: List<ShareSelectionRow>, val groups:
 - A row that is `selected && turnedOff` draws the switch on and dimmed, with "Off · not offered while
   off" (FR-018). A row that is not selected and turned off draws the switch off with the name muted.
 
-## Pending start (`ui/session/PlaybackStarter.kt`)
+## Pending start (`domain/PendingStartMatch.kt`; the starter in `ui/session/PlaybackStarter.kt`)
 
 ```kotlin
 enum class StartOrigin { StartPlayback, Share, DirectShare }
@@ -116,7 +118,7 @@ data class PendingStart(
     val names: StartNames,          // names.source null for a link
     val origin: StartOrigin,
     val address: HubAddress,        // the hub it was sent to
-    val owner: Any?,                // the screen waiting for it; null for a direct share
+    val owner: Any?,                // the Start Playback entry's destination key; null for a direct share
     val routeId: String? = null,    // set when the hub answered with a route
     val answeredAfterSeq: Long? = null,
 )
@@ -128,7 +130,8 @@ sealed interface StartAttempt { val owner: Any
     data class Failed(override val owner: Any, val failure: StartFailure) : StartAttempt
 }
 fun start(what, target, names, origin, owner: Any)        // StartPlayback / Share
-suspend fun run(what, target, names): StartOutcome       // DirectShare; never writes attempt
+suspend fun run(what, target, names): StartOutcome       // DirectShare; never writes attempt, never waits
+sealed interface StartOutcome { Started(route, seq); Failed(failure); Busy; Dropped }
 fun consume(owner: Any); fun detach(owner: Any)
 ```
 
@@ -186,10 +189,10 @@ sealed interface DirectShareDecision {
     data class StartNow(val target: Target, val uri: String, val names: StartNames) : DirectShareDecision
     data class OpenStartPlayback(val link: String, val target: Target?) : DirectShareDecision
 }
-fun decideDirectShare(snapshot: HubSnapshot?, key: ShareTargetKey?, link: String): DirectShareDecision
+fun decideDirectShare(snapshot: HubSnapshot?, key: ShareTargetKey?, link: SharedLink): DirectShareDecision
 ```
 
-`link` is the output of `extractSharedLink`. `StartNow.uri` is `LinkCheck.Valid.uri`, the address
+`link` is the output of `extractSharedLink`; `OpenStartPlayback.link` is its `text`. `StartNow.uri` is `LinkCheck.Valid.uri`, the address
 that is sent.
 
 | Case | Decision |
@@ -198,7 +201,7 @@ that is sent.
 | key null (unparsable, another hub) | Open, no target |
 | target not in snapshot | Open, no target |
 | turned off / not connected / group with no playable room | Open, no target (the tile shows dimmed) |
-| link not valid (`checkLink` not `Valid`) | Open, target |
+| link not valid (`checkLink` not `Valid`), or not `explicit` (a single word, `youtu.be/abc`) | Open, target |
 | room or any covered room has a live route (any status but Stopped, announcements included) | Open, target |
 | otherwise | StartNow |
 
@@ -222,5 +225,5 @@ delivered once, also when it was sent before `AppNavigation` started collecting.
 `AppBackStack.openShared(d)` replaces a Start Playback on top, or pushes `d`.
 
 A launcher shortcut (R4) arrives as `IncomingShare(text = "", shortcutId, coldStart, fromLauncher =
-true)`. Its draft is `SharedDraft("", target, null, exitOnClose = false)`, followed by
+true)`. Its draft is `SharedDraft("", target, null, exitOnClose = coldStart)`, followed by
 `OpenStartPlayback(shareId)`, with no decision and no start.

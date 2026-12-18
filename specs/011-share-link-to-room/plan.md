@@ -154,8 +154,10 @@ docs/testing/full-app-test.md, AGENTS.md, CHANGELOG.md, docs/backlog/ (close the
   the screen it opens is then empty. Decided 2026-12-18 during the analysis.
 - `RoomsBuilder.build` gains a parameter: update every caller and `RoomsBuilderTest`.
 - The card's pulse follows the platform's "remove animations" setting, as `MarqueeText` does.
-- `HubSessionTest`'s and `PlaybackStarterTest`'s fakes need the new constructor parameters. Keep
-  `ShareTargetPublisher` and `ShareSelectionStore` optional in `AppGraph` for the tests.
+- `PlaybackStarterTest`, `StartPlaybackViewModelTest` and `RoomsViewModelControlsTest` build the
+  starter and the view models with new parameters (owners, `SharedDrafts`, the starter for Rooms).
+  `HubSession` gains only the read-only `isHeld`. Keep `ShareTargetPublisher` and
+  `ShareSelectionStore` optional in `AppGraph` for the tests and iOS.
 - AGENTS.md: "Project layout" (`ui/sharetargets/`, the new session objects), "Endpoints per screen"
   (Play from other apps: none; direct share: the Rooms reads and the link start), and the agreed
   details (the "Starting…" card; the Settings row). Close the backlog items
