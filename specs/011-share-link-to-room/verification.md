@@ -106,6 +106,20 @@ Shares were sent with `adb shell am start` (quickstart §2) unless a row says "r
 - After turning a target off or removing it from the selection (rows 15–17), no cached shortcut
   stayed in the sheet.
 
+### Row 7 on the tablet
+
+Lenovo TB331FC, Android 13, Lenovo's own share sheet (`com.zui.resolver`), build C, checked by the
+user from Chrome ("More", then "All").
+
+- Of the 5 published rooms and groups the list showed **only Living Room**, next to the *Sonora*
+  app entry, at the bottom of the app list.
+- **Tapping Living Room opened Start Playback with the link and no room selected**, both times. The
+  share sheet's log records the plain *Sonora* entry as the selected one, so the app got an ordinary
+  share without a target.
+- The same share sent with `adb` and the Living Room shortcut id gave "Play link in Living Room"
+  and "The hub couldn't play this link", as expected. So the app handles the target, and this share
+  sheet appears to drop it. On the Pixel 5 a real tap on a target did pass it (row 7 above).
+
 ### `route.created` and the `/play` answer
 
 The proxy log shows `route.created` **before** the answer to `POST /api/v2/play` in both successful
