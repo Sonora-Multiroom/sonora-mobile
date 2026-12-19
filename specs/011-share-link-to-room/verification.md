@@ -23,10 +23,27 @@ nothing in this feature has been compiled for iOS.
 - A shared link that already plays on the chosen target reads "will stop", not "already playing":
   Start Playback never recognised a link as already playing, and the spec allows either line.
 
+## Maestro Settings flows, 2026-12-19
+
+`scripts/full-test/run.sh --device <Pixel 5> --tags settings --skip-build`, build C. The new row
+under the Hub row leaves less height for the lists below it, so the flows were rerun.
+
+| Run | Result | Failures |
+|---|---|---|
+| 02:13 | 10 of 16 | ST01–ST03: the quick settings shade was open on the phone. ST16: the laptop's Wi-Fi adapter restarted, so the restore failed too; the hub was restored by hand from the run's snapshot. ST13, ST14: see below |
+| 02:58, all 16 | 14 of 16 | ST01, ST13: see below |
+| 03:09, ST01, ST13, ST14 | 3 of 3 | — |
+
+Every one of the 16 flows has passed. Three flows changed; the app did not.
+
+- **ST13**: the list stopped with the last row only just in view, its button under the bottom bar,
+  so the tap went to the bar. Likely from the shorter list. It now scrolls to the footer below the
+  list, and so does ST14.
+- **ST14**: it looked for "Playback …", but the hub names the link "Flickermood — Forss".
+- **ST01**: it expected "Build …" in the footer, but a local APK reads "Local build".
+
 ## Not checked
 
-- The Maestro Settings flows were not rerun. The new row under the Hub row leaves less height for
-  the lists below it, so a flow that does not scroll to its element could now miss it.
 - The direct-share success path was not driven from the real share sheet: the only real tap on a
   room sent a link the hub refuses (row 7). Successful direct shares (rows 8 and 9) were sent with
   `adb`.
