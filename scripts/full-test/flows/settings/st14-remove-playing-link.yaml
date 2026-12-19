@@ -10,9 +10,11 @@ onFlowComplete:
 - launchApp
 - tapOn: Settings
 - tapOn: { text: Sources, index: 0 }
-- scrollUntilVisible: { element: "Remove Playback .*" }
-- tapOn: "Remove Playback .*"
-- assertVisible: "Playback .* is playing in ${G2_NAME}\\. Removing it stops playback there\\."
+# The hub names a playing link by the title it finds.
+# To the footer under the list, so that the last row is clear of the bottom bar.
+- scrollUntilVisible: { element: "Sonora .*", timeout: 60000 }
+- tapOn: "Remove ${LINK_NAME}"
+- assertVisible: "${LINK_NAME} is playing in ${G2_NAME}\\. Removing it stops playback there\\."
 - tapOn: Remove
 - retry:
     maxRetries: 3

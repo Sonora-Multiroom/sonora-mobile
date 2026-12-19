@@ -66,7 +66,7 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | `LONGNAME` | `STREAM` and `STREAM2` renamed to long names with `PUT /inputs/{id}/display-name` (at most 64 characters; ASCII only from Git Bash, body from a file, see AGENTS.md). Needs a phone-width screen: on a tablet these names fit one line | R13–R17, N16, X3 |
 | `PAUSEABLE` | a configured `file:` source (`oceanwavescrushing`); may be off on the hub, then turn it on for the run and off again in teardown. The sample lasts ~2 min, after which the hub removes its route: start it just before each row that needs it | R5, N3, N8, N18, ST10 |
 | `LINEIN` | a line-in source, if the hub has one (Chromecast Audio, `alsa://…`, usually off: turn it on for N2 and off right after) | N2 |
-| `LINK` | `soundcloud.com/forss/flickermood` (plays ~3 min, then the hub removes it) | S7, ST11–ST12 |
+| `LINK` | `soundcloud.com/forss/flickermood` (plays ~3 min, then the hub removes it; the hub names it "Flickermood — Forss", `LINK_NAME` in `fixture.env`) | S7, ST11–ST12 |
 | `RADIO` | the `radio` extension `ACTIVE` (`curl $HUB/api/v2/extensions`) and the hub able to reach the internet. Without it mark the RA rows `n/a` except RA14 | RA1–RA19, R18, N21, ST19, X5 |
 | `STATION` | a well-voted MP3 station that starts reliably (MANGORADIO started in 2.4 s on 2026-11-16; if it does not start take another and write which in the report), with its `uuid` from `curl "$HUB/api/radio/stations?name=<name>&limit=5"`; and a second one, `STATION2`, with a long name (`curl "$HUB/api/radio/stations?name=radio&limit=50&order=votes"`, take the longest) | RA3–RA11, RA17, RA18, R18, N21 |
 | `SLOWLINK` | `http://10.255.255.1/stream.mp3` (refused after ~10 s) | S8, S12, R19, SH10, SH11, SH19, SH20 |
