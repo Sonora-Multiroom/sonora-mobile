@@ -44,11 +44,9 @@ Every one of the 16 flows has passed. Three flows changed; the app did not.
 
 ## Not checked
 
-- The direct-share success path was not driven from the real share sheet: the only real tap on a
-  room sent a link the hub refuses (row 7). Successful direct shares (rows 8 and 9) were sent with
-  `adb`.
 - Rows 1–18 were not rerun after the two fixes below. Rows 19, 24 and 25 exercise the changed code.
-- A direct share to Sonora from the YouTube or SoundCloud app.
+- A successful direct share from the YouTube app. From the SoundCloud app it was checked on the
+  POCO.
 
 ## On the phone (quickstart §2), 2026-12-19
 
@@ -119,6 +117,19 @@ user from Chrome ("More", then "All").
 - The same share sent with `adb` and the Living Room shortcut id gave "Play link in Living Room"
   and "The hub couldn't play this link", as expected. So the app handles the target, and this share
   sheet appears to drop it. On the Pixel 5 a real tap on a target did pass it (row 7 above).
+
+### Row 7 and a direct share on the POCO
+
+POCO (25078PC3EG), HyperOS, build C, checked by the user.
+
+- The share sheet shows **at most 3** rooms and groups, in the order the app publishes them:
+  recently used first, then by name. 4 were published; Kitchen Speakers was not among them, likely
+  switched off on that phone's "Play from other apps" (not confirmed).
+- **A real direct share works**: tapping Living Room opened Sonora and playback started. The phone's
+  log shows the share coming from the SoundCloud app (04:06:28).
+- The app republishes only when the offered rooms and groups change, not their order, so on a share
+  sheet that follows the app's order a used room would move up only after Sonora restarts. Not
+  checked.
 
 ### `route.created` and the `/play` answer
 
