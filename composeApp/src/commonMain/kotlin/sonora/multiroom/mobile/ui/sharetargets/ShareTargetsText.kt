@@ -7,7 +7,7 @@ object ShareTargetsText {
     const val INTRO =
         "When you share a link from YouTube, SoundCloud or another app, Sonora offers the rooms and groups " +
             "switched on here. Pick one and the link plays there."
-    const val RANKING = "The share sheet shows the ones you use most and puts the rest under More."
+    const val RANKING = "Android decides how many the share sheet shows. The ones you use most come first."
     const val ROOMS = "Rooms"
     const val GROUPS = "Groups"
     const val OFF_NOTE = "Off · not offered while off"

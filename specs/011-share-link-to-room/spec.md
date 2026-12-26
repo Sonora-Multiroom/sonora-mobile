@@ -32,8 +32,8 @@ waiting for the hub.
   app (YouTube, SoundCloud) *into* Sonora, and a tab has no room for a clearer name. The choice is a
   phone setting, like the hub address, so it sits beside it.
 - Q: Which rooms and groups are selected by default, and is there a cap? → A: All of them, and every
-  new one, are selected; the app sets no cap. Android shows what fits, ranked by use, and puts the
-  rest behind "More"; the selection says so (FR-017a).
+  new one, are selected; the app sets no cap. Android shows what fits, ranked by use; the selection
+  says so (FR-017a).
 
 ## Background
 
@@ -45,8 +45,8 @@ Android's share sheet has two kinds of entries for an app:
 
 - **The app itself** ("Sonora"), listed with the other apps.
 - **Direct-share targets** ("Kitchen", "Downstairs"), shown in a row of people and places at the top
-  of the sheet. The app publishes them ahead of time; Android shows only a handful (often 4–8) and
-  puts the rest behind "More", ranked by how often each is used.
+  of the sheet. The app publishes them ahead of time; Android shows as many as it has room for
+  (2 or 3 on the test phones, 2026-12-19) and ranks them by how often each is used.
 
 This feature uses both. The link-playback rules of MOB-003 (and the refusal messages of MOB-006 and
 later) stay as they are: a shared link is played exactly as a pasted one.
@@ -203,7 +203,7 @@ the reference SoundCloud track: the card becomes the room's playing card.
 
 The user has twelve rooms and four groups but shares only to three of them. On the "Play from other
 apps" screen, opened from Settings, each room and group has a switch the user can turn on or off,
-so the targets they use are not pushed behind "More".
+so the user decides which targets the share sheet can offer.
 
 **Why this priority**: The share sheet shows only a few direct-share targets. Without a choice,
 Android's ranking alone decides which ones the user sees. Stories 1–3 work without it, with every
@@ -226,8 +226,8 @@ no other Sonora target. Turn Bedroom on again: it reappears in the share sheet.
 4. **Given** the user changed the selection, **When** the app is closed and opened again, **Then**
    the selection is kept on the phone.
 5. **Given** more targets are selected than Android shows at once, **When** the user looks at the
-   "Play from other apps" screen, **Then** it says that the share sheet shows the ones used most and
-   puts the rest under "More"; nothing stops the user selecting more.
+   "Play from other apps" screen, **Then** it says that Android decides how many the share sheet
+   shows and that the ones used most come first; nothing stops the user selecting more.
 
 ---
 
@@ -386,8 +386,9 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
   phone, survive app restarts, and apply to the hub address it was made for.
 - **FR-017a**: Every room and group MUST be selected by default, including ones the hub adds later.
   The app sets no cap: Android decides how many to show and ranks them by use (FR-020). The "Play
-  from other apps" screen MUST say, once, that the share sheet shows the ones used most and puts the
-  rest under "More".
+  from other apps" screen MUST say, once, that Android decides how many the share sheet shows and
+  that the ones used most come first. It MUST NOT promise a "More" list: the test phones showed none
+  (2026-12-19).
 - **FR-018**: A room or group that is selected but turned off MUST keep its switch on, and its row
   MUST say that it is not offered while it is off ("Off · not offered while off"), so the user
   understands why it is missing from the share sheet. The switch can still be changed and is not

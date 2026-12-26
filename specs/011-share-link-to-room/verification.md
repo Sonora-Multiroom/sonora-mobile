@@ -177,3 +177,12 @@ in no group playback. Do Not Disturb and the screen timeout were restored at the
 | # | Result | Evidence |
 |---|---|---|
 | 16 | Pass | Bedroom off in Settings → Rooms: it left the share sheet (`dumpsys shortcut` lost `room:bedroom`). On "Play from other apps" its switch stayed on, undimmed (screenshot), with "Off · not offered while off"; the row still read "6 of 6 rooms and groups offered". Bedroom on again: the hub reports it enabled and the shortcut is back |
+
+### Row 7 accepted, 2026-12-26
+
+Row 7 is accepted as a platform limit: Android decides how many direct-share targets it shows
+(2 on the Pixel 5, up to 3 on the POCO, 1 on the Lenovo tablet's own share sheet). The app publishes
+the targets and cannot make a share sheet show more. The "Play from other apps" copy promised a
+"More" list that no test phone showed, so it now says that Android decides how many the share sheet
+shows and that the ones used most come first (`ShareTargetsText.RANKING`, the design canvas, and
+FR-017a and its scenario in the spec). The Lenovo share sheet's dropped target stays a known limit.
