@@ -30,7 +30,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -121,7 +120,7 @@ fun ShareTargetsView(
     }
 }
 
-/** The whole row is the switch; a chosen target that is turned off keeps it on, dimmed. */
+/** The whole row is the switch; a chosen target that is turned off keeps its switch on. */
 @Composable
 private fun TargetRow(
     row: ShareSelectionRow,
@@ -167,6 +166,6 @@ private fun TargetRow(
                 Text(line, style = type.label12, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        SonoraSwitch(checked = row.selected, modifier = Modifier.alpha(if (offNote) 0.5f else 1f))
+        SonoraSwitch(checked = row.selected)
     }
 }

@@ -338,7 +338,7 @@ rules.
 (`ui/settings/PlayFromAppsRow`). It is drawn as the Hub row is, with the share icon and the line
 "<n> of <m> rooms and groups offered". `n` counts the rooms and groups whose switch is on, turned off
 or not, as FR-017's example ("6 of 7") and the canvas do. The screen (`ui/sharetargets/`) lists
-rooms and then groups with `SonoraSwitch`, the dimmed state and the "Off · not offered while off"
+rooms and then groups with `SonoraSwitch`, the "Off · not offered while off"
 line (FR-018). Its rows come from `ShareSelectionBuilder.build(snapshot, excluded)` in `domain/`,
 tested first.
 

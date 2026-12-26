@@ -388,9 +388,10 @@ the new name. Turn a room off from Settings: it leaves the share sheet.
   The app sets no cap: Android decides how many to show and ranks them by use (FR-020). The "Play
   from other apps" screen MUST say, once, that the share sheet shows the ones used most and puts the
   rest under "More".
-- **FR-018**: A room or group that is selected but turned off MUST keep its switch on, dimmed, and
-  its row MUST say that it is not offered while it is off ("Off · not offered while off"), so the
-  user understands why it is missing from the share sheet.
+- **FR-018**: A room or group that is selected but turned off MUST keep its switch on, and its row
+  MUST say that it is not offered while it is off ("Off · not offered while off"), so the user
+  understands why it is missing from the share sheet. The switch can still be changed and is not
+  dimmed, since a dimmed switch reads as one that cannot be tapped (decided 2026-12-19).
 - **FR-019**: The selection MUST NOT change anything on the hub.
 
 **Ranking**

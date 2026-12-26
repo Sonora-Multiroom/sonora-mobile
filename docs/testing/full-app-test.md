@@ -235,7 +235,7 @@ recheck failures by hand. ST17 and ST18 stay manual. When a row below changes, c
 | ST17 | **User**: TalkBack on | A switch row, the tabs, the hub row, a trash button, a dialog | Each read once, with its state; no name read twice |
 | ST18 | as R10 (`G1` off while `STREAM` plays on `GROUP`) | Settings → Rooms; then Groups → turn `GROUP` off → "Keep playing" | `G1` reads "Off"; the dialog says `STREAM` is playing on `G2` only. Turn `G1` back on |
 | ST19 | `STATION` started by `curl` on a room, then another `STATION`, stopped | Sources tab | "Added from apps" lists the playing station with the stream tile and "Added today HH:mm · removed when it stops"; no kind in words on that row |
-| ST20 | — | Look under the Hub row; tap "Play from other apps"; turn one room off and on; Back | The row reads "<n> of <m> rooms and groups offered"; the screen explains the share sheet, lists rooms, then groups with their members, each with a switch; the count follows; nothing changes on the hub. A switch that is on for a turned-off room is dimmed with "Off · not offered while off" |
+| ST20 | — | Look under the Hub row; tap "Play from other apps"; turn one room off and on; Back | The row reads "<n> of <m> rooms and groups offered"; the screen explains the share sheet, lists rooms, then groups with their members, each with a switch; the count follows; nothing changes on the hub. A switch that is on for a turned-off room looks like any other, can be changed, and its row says "Off · not offered while off" |
 
 ## SH. Sharing
 
@@ -271,7 +271,7 @@ link. Where the phone refuses `input tap`, the user taps.
 | SH10 | `SOLO` idle | Direct share `SLOWLINK` to `SOLO` | "Starting…" card for ~10 s, then Start Playback with the link, the room and the refusal message |
 | SH11 | R19 running | Open Start Playback again | "Starting link in <room>…" with link and room locked; Play disabled |
 | SH12 | — | "Play from other apps": leave on only `SOLO` and `GROUP` | The row shows "2 of <m> rooms and groups offered"; the share sheet offers only those two. Restart the app: the choice is kept. Turn everything back on: all offered again |
-| SH13 | — | Settings → Rooms: turn `SOLO` off, then on; then the same for `GROUP` on the Groups tab | It leaves the share sheet and comes back with its name; on "Play from other apps" its switch stays on, dimmed, and the count does not change; no other target moves |
+| SH13 | — | Settings → Rooms: turn `SOLO` off, then on; then the same for `GROUP` on the Groups tab | It leaves the share sheet and comes back with its name; on "Play from other apps" its switch stays on and the count does not change; no other target moves |
 | SH14 | `SOLO` and `GROUP` idle | Direct share to `SOLO`, then at once to `GROUP` | The second waits until the first start has finished; never two starts at once |
 | SH15 | — | Long-press the Sonora icon on the launcher, tap `SOLO` | Start Playback with `SOLO` selected and an empty link |
 | SH16 | after SH6 (the share was the task's first intent); stop the route | Back until Sonora closes, open from Recents. Again after `am kill sonora.multiroom.mobile` with Sonora in the background | Rooms; nothing starts again (`GET /routes` shows no new route) |

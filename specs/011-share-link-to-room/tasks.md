@@ -299,7 +299,7 @@ leads back where the share came from.
 - [X] T046 [US5] Write `TEST/ui/sharetargets/ShareTargetsViewModelTest.kt` and create `MAIN/ui/sharetargets/ShareTargetsViewModel.kt`, `ShareTargetsScreen.kt` and `ShareTargetsText.kt` from `design/screens/ShareTargets.dc.html`:
   - a Back link "Settings", the title "Play from other apps", the two intro sentences of the canvas;
   - Rooms, then Groups, each row a name (and members for a group) with `SonoraSwitch`;
-  - a selected and turned-off row draws its switch on and dimmed (alpha 0.5), with "Off · not offered while off";
+  - a selected and turned-off row draws its switch on, not dimmed, with "Off · not offered while off";
   - a row not selected and turned off has the switch off and the name muted;
   - toggling calls `setSelected` and changes nothing on the hub (the test checks no hub call);
   - the view model holds the session while the screen is visible (`onVisible` → `session.acquire()`, `onHidden` → `release()`, as the other screens do), so names and "Off" states stay current and a cold open gets a snapshot;

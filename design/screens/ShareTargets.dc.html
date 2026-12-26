@@ -48,7 +48,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #F2A5
 <span style="font-size: 12px; color: #9A9DA6">Off · not offered while off</span>
 </sc-if>
 </div>
-<input type="checkbox" role="switch" class="sw" aria-label="{{r.label}}" checked="{{r.shared}}" onChange="{{r.toggle}}" style="opacity: {{r.swOpacity}}">
+<input type="checkbox" role="switch" class="sw" aria-label="{{r.label}}" checked="{{r.shared}}" onChange="{{r.toggle}}">
 </label>
 </sc-for>
 </section>
@@ -64,7 +64,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #F2A5
 <span style="font-size: 15px; font-weight: 600; color: {{r.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span>
 <span style="font-size: 12px; color: #9A9DA6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span>
 </div>
-<input type="checkbox" role="switch" class="sw" aria-label="{{r.label}}" checked="{{r.shared}}" onChange="{{r.toggle}}" style="opacity: {{r.swOpacity}}">
+<input type="checkbox" role="switch" class="sw" aria-label="{{r.label}}" checked="{{r.shared}}" onChange="{{r.toggle}}">
 </label>
 </sc-for>
 </section>
@@ -93,9 +93,9 @@ class Component extends DCLogic {
         shared,
         label: 'Offer ' + x.name + ' when you share a link from another app',
         toggle: () => this.setState({ share: Object.assign({}, s.share, { [x.id]: !shared }) }),
-        // Chosen but turned off: the switch stays on, dimmed, and the row says why it is missing.
+        // Chosen but turned off: the switch stays on and can still be changed, and the row says why
+        // it is missing.
         offNote: shared && !on,
-        swOpacity: shared && !on ? '0.5' : '1',
         nameColor: on ? '#F2F1EE' : '#9A9DA6',
         tileFg: on ? '#C9CBD1' : '#6E717A',
         divider: i < arr.length - 1 ? DIV : 'none'

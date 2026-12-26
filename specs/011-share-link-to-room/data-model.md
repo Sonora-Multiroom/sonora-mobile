@@ -105,7 +105,7 @@ data class ShareSelectionContent(val rooms: List<ShareSelectionRow>, val groups:
 - Rooms and groups are each sorted by name, then id.
 - `selectedCount` = rows whose switch is on, turned off or not; `total` = all rows. This gives the
   Settings row's "<selectedCount> of <total> rooms and groups offered" (FR-017, canvas "6 of 7").
-- A row that is `selected && turnedOff` draws the switch on and dimmed, with "Off · not offered while
+- A row that is `selected && turnedOff` draws the switch on, not dimmed, with "Off · not offered while
   off" (FR-018). A row that is not selected and turned off draws the switch off with the name muted.
 
 ## Pending start (`domain/PendingStartMatch.kt`; the starter in `ui/session/PlaybackStarter.kt`)
