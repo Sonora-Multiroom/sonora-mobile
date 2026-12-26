@@ -164,3 +164,16 @@ After the fixes, the full command above passed again (exit code 0, 1194 Android 
 No routes; volumes back to Office 30, Kitchen 30, Bedroom 50, Bathroom 50; the Bathroom Speaker off
 as before; master mute off. On the phone: the hub address, share selection ("6 of 6"), screen
 timeout, Do Not Disturb and rotation are as before. The app stays at build C.
+
+## Row 16 on the Pixel 5, 2026-12-26 (build dc5fe73)
+
+Pixel 5, Android 14, the local debug APK of `dc5fe73` (0.11.0-alpha, versionCode 11) installed over
+the earlier build C. The row was rerun because `dc5fe73` drew a turned-off selected switch undimmed
+(FR-018), so build C's dimmed switch no longer applies. Test room: **Bedroom Speakers**, not Office
+Speaker, which was playing a radio station for the user at the time (a route created 11:38 UTC, not
+started by this run) and would have been stopped by turning it off. Bedroom Speakers was idle and
+in no group playback. Do Not Disturb and the screen timeout were restored at the end.
+
+| # | Result | Evidence |
+|---|---|---|
+| 16 | Pass | Bedroom off in Settings → Rooms: it left the share sheet (`dumpsys shortcut` lost `room:bedroom`). On "Play from other apps" its switch stayed on, undimmed (screenshot), with "Off · not offered while off"; the row still read "6 of 6 rooms and groups offered". Bedroom on again: the hub reports it enabled and the shortcut is back |
