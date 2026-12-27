@@ -241,6 +241,8 @@ restart the hub; then open Start Playback and Settings → Sources.
   tapped, a plain "Kept" label afterwards; announced as "Keep this station"; both failure messages),
   `SettingsKept` (the "Kept on the hub" section, an
   unplayable row, the removal question) and `StartPlaybackUnplayable`.
+- The artboard draws the failure notice light on dark. The app shows it in the notice it already uses for
+  every other failure on Now Playing.
 - The hub decides once per run whether a kept source can play, so this changes only with a hub restart.
   The app then reconnects and reads the whole state again, which is how an open screen learns of it.
 - One-tap shortcuts that point at a kept station remain a separate backlog item.
