@@ -80,13 +80,14 @@ the list of sources for every phone and client in the house, also after the hub 
 **Why this priority**: it is the reason for the feature. It comes second only because story 1 has to
 exist for a kept station to be seen and removed.
 
-**Independent Test**: play a station from the radio screen, keep it on Now Playing, stop it: it is
-still in Start Playback's source list and under "Kept on the hub".
+**Independent Test**: play a station from the radio screen, keep it on Now Playing and stop it within
+30 seconds: it is still in Start Playback's source list and under "Kept on the hub". (After 30 seconds
+it is under "Recent", and Start Playback lists it there instead.)
 
 **Acceptance Scenarios**:
 
-1. **Given** a station plays and is not kept, **When** the user opens Now Playing, **Then** a "Keep
-   station" action is offered on the art panel.
+1. **Given** a run-time station plays and no configured or kept source carries it, **When** the user
+   opens Now Playing, **Then** a "Keep station" action is offered on the art panel.
 2. **Given** that action, **When** the user taps it, **Then** the playback goes on uninterrupted and,
    once the hub confirms, Now Playing shows "Kept" and offers the action no more.
 3. **Given** the station is already kept, under this playback's source or another one for the same
@@ -116,8 +117,8 @@ I learn it only from a refused start.
 **Why this priority**: it needs a fault on the hub to occur, and the refusal already has its own
 message, so little is lost meanwhile.
 
-**Independent Test**: with a kept station and the radio extension off, open Start Playback and
-Settings → Sources.
+**Independent Test**: with a kept station, turn the radio extension off in the hub's configuration and
+restart the hub; then open Start Playback and Settings → Sources.
 
 **Acceptance Scenarios**:
 
@@ -140,21 +141,28 @@ Settings → Sources.
   with no remove and no keep action.
 - Two clients keep the same station at the same moment: it may end up kept twice. Both rows are
   listed and either can be removed.
-- A kept station is also under "Recent": Start Playback shows it once, as today for a playing
-  station. Removing the kept source leaves it under "Recent".
-- A station kept by the app has a name longer than the hub accepts for a later rename: the app keeps
-  it as it is.
+- A kept station is also among the "Recent" rows of Start Playback: it is shown once, as today for a
+  playing station. Removing the kept source leaves it under "Recent".
+- The station's name is longer than the 64 characters the hub accepts for a kept source: the hub
+  refuses, and the app says the station could not be kept. The names the hub gives to stations started
+  from the app always fit; only another client can set a longer one.
+- The hub's answer to the keep request is lost or late (the hub may take longer to save than the app
+  waits): the station may be kept all the same. The app looks at the hub's state before it says
+  anything, and shows "Kept" if it is.
 - The keep request is still running and the user leaves Now Playing: the request finishes, and a
   failure is still said.
 - A kept source is removed while Start Playback has it selected: as for any source that disappears.
 - A configured station address may end in a label (`…#djfm` on the production hub). It is the same
-  station as the one the radio screen gives without the label.
+  station as the one the radio screen gives without the label, also under "Recent" and where Start
+  Playback leaves out a station it already shows.
 - A configured source already carries the playing station: there is no keep action, because the
   station is already in everyone's list.
 - A station source started from the list reaches "Recent" with its name only; the country and
-  quality that a search result shows are not known for it.
-- A station source that reaches "Recent" is then listed there and no longer in the source list, as
-  for a playing station today. This holds for configured station sources too.
+  quality that a search result shows are not known for it. If the station is already under "Recent",
+  it moves to the top and keeps the details it has there.
+- Start Playback shows only the latest three of "Recent". A station source among them is listed there
+  and not in the source list, as for a playing station today; when newer ones push it out, it is back
+  in the source list. This holds for configured station sources too.
 
 ## Requirements *(mandatory)*
 
@@ -183,7 +191,8 @@ Settings → Sources.
 - **FR-008**: The app MUST say that a station is kept only once the hub's state shows it.
 - **FR-009**: While the request runs, the action MUST be disabled.
 - **FR-010**: A failure MUST be said in plain words: no room for more sources; otherwise, the station
-  could not be kept. No request is retried by itself.
+  could not be kept. When no answer arrives, the app MUST read the hub's state first and say a failure
+  only if the station is not kept there. No request is retried by itself.
 - **FR-011**: Keeping MUST be offered for radio stations only.
 
 **Recent**
@@ -232,6 +241,8 @@ Settings → Sources.
   tapped, a plain "Kept" label afterwards; announced as "Keep this station"; both failure messages),
   `SettingsKept` (the "Kept on the hub" section, an
   unplayable row, the removal question) and `StartPlaybackUnplayable`.
+- The hub decides once per run whether a kept source can play, so this changes only with a hub restart.
+  The app then reconnects and reads the whole state again, which is how an open screen learns of it.
 - One-tap shortcuts that point at a kept station remain a separate backlog item.
 
 ## Dependencies
