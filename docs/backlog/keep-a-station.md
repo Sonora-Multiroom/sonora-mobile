@@ -1,6 +1,6 @@
 # Keep a station, and show kept sources as such (HUB-041)
 
-**Status:** Proposed, not started. Written 2026-12-26.
+**Status:** Specified as MOB-012, not built: [spec](../../specs/012-keep-station/spec.md). Written 2026-12-26.
 
 **Origin:** HUB-041 (API 0.1.35): the hub keeps an input across restarts and says when one cannot play. The app's part comes
 from the hub's backlog item `clients-adopt-stored-inputs.md`.
@@ -24,13 +24,13 @@ start; `sonora-radio/docs/backlog/favourite-stations.md`, the radio extension's 
 ## Proposal
 
 - Read `origin` (`CONFIGURATION`, `STORED`, `RUNTIME`); treat an unknown value as "not `RUNTIME`".
-- Add "Keep this station" to a playing source (`PUT /api/v2/inputs/{id}/persistent`), with messages for `INPUT_ID_TAKEN` and
-  `INPUT_STORE_FULL`.
+- Add "Keep this station" to a playing source (`PUT /api/v2/inputs/{id}/persistent`), with a message for
+  `INPUT_STORE_FULL` (`INPUT_ID_TAKEN` answers only a create, which the spec leaves out).
 - Show `playable: false` with its reason in the source list.
 - For a favourite radio station, follow the rules in the hub's item (id `radio-<station uuid>`, look for the same address
   first).
 
 ## Open questions
 
-1. Should a station started from "Pick a source" count for "Recent"? Today only starts from the radio screen do.
-2. Where does "Keep this station" go? Needs a design pass.
+Answered in the spec (2026-12-27): a station started from "Pick a source" counts for "Recent", and "Keep this station" is
+on Now Playing. Its look still needs a design pass.
