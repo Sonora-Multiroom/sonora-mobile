@@ -33,4 +33,4 @@ start; `sonora-radio/docs/backlog/favourite-stations.md`, the radio extension's 
 ## Open questions
 
 Answered in the spec (2026-12-27): a station started from "Pick a source" counts for "Recent", and "Keep this station" is
-on Now Playing. Its look still needs a design pass.
+on Now Playing. It is drawn in `design/screens/NowPlayingKeep.dc.html`.

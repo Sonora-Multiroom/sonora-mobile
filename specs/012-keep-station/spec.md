@@ -86,9 +86,9 @@ still in Start Playback's source list and under "Kept on the hub".
 **Acceptance Scenarios**:
 
 1. **Given** a station plays and is not kept, **When** the user opens Now Playing, **Then** a "Keep
-   this station" action is offered.
+   station" action is offered on the art panel.
 2. **Given** that action, **When** the user taps it, **Then** the playback goes on uninterrupted and,
-   once the hub confirms, Now Playing says the station is kept and offers the action no more.
+   once the hub confirms, Now Playing shows "Kept" and offers the action no more.
 3. **Given** the station is already kept, under this playback's source or another one for the same
    station (on or off), **When** Now Playing is shown, **Then** it says the station is kept and
    offers no action.
@@ -147,6 +147,8 @@ Settings → Sources.
 - The keep request is still running and the user leaves Now Playing: the request finishes, and a
   failure is still said.
 - A kept source is removed while Start Playback has it selected: as for any source that disappears.
+- A configured station address may end in a label (`…#djfm` on the production hub). It is the same
+  station as the one the radio screen gives without the label.
 - A configured source already carries the playing station: there is no keep action, because the
   station is already in everyone's list.
 - A station source started from the list reaches "Recent" with its name only; the country and
@@ -171,12 +173,13 @@ Settings → Sources.
 
 **Keeping**
 
-- **FR-005**: Now Playing MUST offer "Keep this station" while the playing source is a run-time
+- **FR-005**: Now Playing MUST offer "Keep station" while the playing source is a run-time
   station, no configured or kept source carries that station, and the hub can keep sources. No other
   screen offers keeping.
 - **FR-006**: Keeping MUST NOT stop, restart or otherwise change the playback.
-- **FR-007**: A station is already kept when a kept source, on or off, has the same station address.
-  The app MUST then say that it is kept and MUST NOT offer to keep it again.
+- **FR-007**: A station is already kept when a kept source, on or off, carries the same station. The
+  app MUST then say that it is kept and MUST NOT offer to keep it again. A station is told by the
+  identifier in its address; a label after `#` does not count.
 - **FR-008**: The app MUST say that a station is kept only once the hub's state shows it.
 - **FR-009**: While the request runs, the action MUST be disabled.
 - **FR-010**: A failure MUST be said in plain words: no room for more sources; otherwise, the station
@@ -200,8 +203,8 @@ Settings → Sources.
 
 - **Source**: something the hub can play. Has a name, an address, an on/off state, an origin
   (configured, kept, run-time) and whether the hub can play it now.
-- **Station**: a radio station, identified by its station address. Several sources may carry the same
-  station.
+- **Station**: a radio station, identified by the identifier in its station address. Several sources
+  may carry the same station.
 
 ## Success Criteria *(mandatory)*
 
@@ -224,9 +227,11 @@ Settings → Sources.
   "Stream").
 - Kept sources are shared by everyone using the hub; the app stores nothing about them on the phone.
 - "Recent" stays radio-only: other sources started from the list are not recorded.
-- The design has no artboard for the keep action, the "Kept on the hub" section or an unplayable row.
-  Constitution VI requires the design to be updated before these are built, or the departure to be
-  called out; this is done at planning.
+- The design is on the canvas and in `design/screens/`: `NowPlayingKeep` (a chip in the art panel's
+  bottom right corner, level with "Live stream": outlined in the accent colour while it can be
+  tapped, a plain "Kept" label afterwards; announced as "Keep this station"; both failure messages),
+  `SettingsKept` (the "Kept on the hub" section, an
+  unplayable row, the removal question) and `StartPlaybackUnplayable`.
 - One-tap shortcuts that point at a kept station remain a separate backlog item.
 
 ## Dependencies

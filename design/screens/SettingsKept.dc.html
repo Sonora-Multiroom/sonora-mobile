@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings · kept sources</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F12}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #F2A541;outline-offset:2px}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.sw{-webkit-appearance:none;appearance:none;flex-shrink:0;width:48px;height:28px;margin:0;border-radius:14px;background:#2C3038;position:relative;cursor:pointer;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#9A9DA6;transition:left .15s,background .15s}
+.sw:checked{background:#F2A541}
+.sw:checked::after{left:23px;background:#1A1206}
+@media (prefers-reduced-motion: reduce){.sw,.sw::after{transition:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0E0F12; color: #F2F1EE; font-family: 'DM Sans', sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+<header style="padding: 28px 20px 0">
+<h1 style="margin: 0; font-family: Sora, sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Settings</h1>
+</header>
+
+<div style="margin: 18px 20px 0; min-height: 68px; box-sizing: border-box; padding: 12px 10px 12px 14px; border-radius: 20px; background: #17191E; display: flex; align-items: center; gap: 12px">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #22252B; color: #C9CBD1; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600">Hub
+<span style="display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #5FD3C4"><span style="width: 6px; height: 6px; border-radius: 50%; background: #5FD3C4"></span>Connected</span>
+</span>
+<span style="font-size: 13px; color: #9A9DA6">http://192.168.1.40:8080</span>
+</div>
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #6E717A"><path d="M9 6l6 6-6 6"></path></svg>
+</div>
+
+<div style="margin: 12px 20px 0; padding: 4px; border-radius: 16px; background: #17191E; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 13px; font-weight: 600; text-align: center; line-height: 40px; color: #9A9DA6">
+<span>Rooms</span>
+<span>Groups</span>
+<span style="border-radius: 12px; background: #2C3038; color: #F2F1EE">Sources</span>
+<span>Extensions</span>
+</div>
+
+<main style="flex-grow: 1; padding: 16px 20px 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9A9DA6">From configuration</h2>
+<section style="background: #17191E; border-radius: 22px; padding: 4px 14px; display: flex; flex-direction: column">
+<label style="min-height: 60px; display: flex; align-items: center; gap: 12px; cursor: pointer; border-bottom: 1px solid #22252B">
+<div style="width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #3A2A12; color: #F2A541">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"></path></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 600">Radio Paradise</span>
+<span style="font-size: 12px; color: #9A9DA6">Stream · stream.radioparadise.com</span>
+</div>
+<input type="checkbox" role="switch" class="sw" aria-label="Radio Paradise" checked="{{yes}}" onChange="{{noop}}">
+</label>
+<label style="min-height: 60px; display: flex; align-items: center; gap: 12px; cursor: pointer">
+<div style="width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #12302E; color: #5FD3C4">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v6M9 9h6v5a3 3 0 0 1-6 0zM12 17v4"></path></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 600">Turntable</span>
+<span style="font-size: 12px; color: #9A9DA6">Line-in · USB audio</span>
+</div>
+<input type="checkbox" role="switch" class="sw" aria-label="Turntable" checked="{{yes}}" onChange="{{noop}}">
+</label>
+</section>
+
+<sc-if value="{{hasKept}}" hint-placeholder-val="{{ true }}">
+<h2 style="margin: 4px 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9A9DA6">Kept on the hub</h2>
+<section style="background: #17191E; border-radius: 22px; padding: 4px 14px; display: flex; flex-direction: column">
+<sc-for list="{{kept}}" as="k" hint-placeholder-count="2">
+<div style="min-height: 64px; display: flex; align-items: center; gap: 12px; border-bottom: {{k.divider}}">
+<div style="width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #3A2A12; color: #F2A541; opacity: {{k.tileOpacity}}">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"></path></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; padding: 8px 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 600; color: {{k.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.name}}</span>
+<span style="font-size: {{k.subSize}}; line-height: 1.35; color: {{k.subColor}}">{{k.sub}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 4px">
+<button aria-label="{{k.removeLabel}}" onClick="{{k.remove}}" style="width: 44px; height: 44px; border-radius: 22px; background: transparent; color: #C9CBD1; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>
+</button>
+<input type="checkbox" role="switch" class="sw" aria-label="{{k.name}}" checked="{{k.on}}" onChange="{{k.toggle}}">
+</div>
+</div>
+</sc-for>
+</section>
+</sc-if>
+
+<h2 style="margin: 4px 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9A9DA6">Added from apps</h2>
+<section style="background: #17191E; border-radius: 22px; padding: 4px 6px 4px 14px; display: flex; align-items: center; gap: 12px; min-height: 64px">
+<div style="width: 38px; height: 38px; border-radius: 10px; background: #3A1E14; color: #FF8A5B; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 600">SoundCloud track</span>
+<span style="font-size: 12px; color: #9A9DA6">Added today 14:30 · removed when it stops</span>
+</div>
+<button aria-label="Remove SoundCloud track" style="width: 44px; height: 44px; border-radius: 22px; background: transparent; color: #C9CBD1; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>
+</button>
+</section>
+</main>
+
+<footer style="padding: 12px 20px 14px; text-align: center; font-size: 12px; line-height: 1.4; color: #8A8D96">Sonora 0.12.0 Alpha</footer>
+
+<nav aria-label="Main" style="height: 76px; box-sizing: border-box; border-top: 1px solid #1F2228; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 6px">
+<a href="Main.dc.html" style="min-width: 72px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #9A9DA6">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>
+Rooms
+</a>
+<a href="#" style="min-width: 72px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #9A9DA6">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l6 16"></path></svg>
+Sources
+</a>
+<a href="SettingsKept.dc.html" aria-current="page" style="min-width: 72px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; color: #F2A541">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
+Settings
+</a>
+</nav>
+
+<sc-if value="{{confirmOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(5, 6, 8, 0.72); display: flex; align-items: center; justify-content: center; padding: 24px">
+<section role="alertdialog" aria-modal="true" aria-labelledby="rm-title" aria-describedby="rm-body" style="width: 100%; background: #17191E; border-radius: 24px; padding: 24px 20px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="width: 44px; height: 44px; border-radius: 14px; background: #3A1A16; color: #FF8A7A; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>
+</div>
+<h2 id="rm-title" style="margin: 6px 0 0; font-family: Sora, sans-serif; font-size: 20px; font-weight: 600">{{confirmTitle}}</h2>
+<p id="rm-body" style="margin: 0; font-size: 15px; line-height: 1.5; color: #C9CBD1">{{confirmBody}}</p>
+<div style="margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<button onClick="{{cancel}}" style="height: 52px; border-radius: 16px; background: #22252B; color: #F2F1EE; font-size: 15px; font-weight: 600">{{cancelLabel}}</button>
+<button onClick="{{confirm}}" style="height: 52px; border-radius: 16px; background: #FF8A7A; color: #2A0D08; font-size: 15px; font-weight: 600">Remove</button>
+</div>
+</section>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"radioRunning":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { on: { mango: true, bedtime: true }, removed: {}, confirm: null };
+  }
+  renderVals() {
+    const s = this.state;
+    const radio = this.props.radioRunning ?? false;
+    // A kept source that is not a station still plays when radio is not running.
+    const all = [
+      { id: 'bedtime', name: 'Bedtime stream', sub: 'Stream · radio.example.org', playingIn: 'Kitchen', station: false },
+      { id: 'mango', name: 'MANGORADIO', sub: 'Radio', station: true }
+    ];
+    const shown = all.filter((x) => !s.removed[x.id]);
+    const kept = shown.map((x, i) => {
+      const unplayable = x.station && !radio;
+      const on = !!s.on[x.id];
+      const playing = on && !!x.playingIn;
+      return {
+        name: x.name,
+        on,
+        sub: unplayable ? "Radio isn't running on the hub" : playing ? 'Playing in ' + x.playingIn : x.sub,
+        subColor: unplayable ? '#F2D3A4' : playing ? '#F2A541' : '#9A9DA6',
+        subSize: unplayable || playing ? '13px' : '12px',
+        nameColor: on && !unplayable ? '#F2F1EE' : '#9A9DA6',
+        tileOpacity: unplayable ? '0.5' : '1',
+        divider: i < shown.length - 1 ? '1px solid #22252B' : 'none',
+        removeLabel: 'Remove ' + x.name,
+        toggle: () => this.setState({ on: Object.assign({}, s.on, { [x.id]: !on }) }),
+        remove: () => this.setState({ confirm: x.id })
+      };
+    });
+    const c = all.find((x) => x.id === s.confirm);
+    const inUse = !!(c && s.on[c.id] && c.playingIn);
+    return {
+      yes: true,
+      noop: () => {},
+      kept,
+      hasKept: kept.length > 0,
+      confirmOpen: !!c,
+      confirmTitle: c ? 'Remove ' + c.name + '?' : '',
+      confirmBody: !c ? '' : inUse
+        ? c.name + ' is playing in ' + c.playingIn + '. Removing it stops playback there, and removes it for everyone who uses the hub.'
+        : 'It will be removed for everyone who uses the hub.',
+      cancelLabel: inUse ? 'Keep playing' : 'Cancel',
+      cancel: () => this.setState({ confirm: null }),
+      confirm: () => this.setState({ confirm: null, removed: Object.assign({}, s.removed, { [c.id]: true }) })
+    };
+  }
+}
+</script>
+</body>
+</html>
