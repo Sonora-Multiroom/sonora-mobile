@@ -9,7 +9,8 @@ are listed under "Development" when they affect contributors.
 ## [0.12.0-alpha] - Unreleased
 
 Keep a radio station on the hub, so that it is still there after a restart
-([spec](specs/012-keep-station/), pull request to follow).
+([spec](specs/012-keep-station/), pull request
+[#30](https://github.com/Sonora-Multiroom/sonora-mobile/pull/30)).
 
 ### Added
 
