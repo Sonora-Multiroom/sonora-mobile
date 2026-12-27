@@ -10,6 +10,7 @@ class SonoraApplication : Application() {
             dataStorePath = filesDir.resolve("sonora.preferences_pb").absolutePath,
             // Outside backups: a second phone restored from one needs an id of its own.
             clientIdPath = noBackupFilesDir.resolve("client.preferences_pb").absolutePath,
+            publisher = ShortcutSharePublisher(this),
         )
     }
 }

@@ -25,6 +25,7 @@ import sonora.multiroom.mobile.runViewModelTest
 import sonora.multiroom.mobile.ui.session.AppMessages
 import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
+import sonora.multiroom.mobile.ui.session.PlaybackStarter
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -81,7 +82,13 @@ class RoomsViewModelControlsTest {
         masterMuted = masterMuted,
     )
 
-    private class Setup(val vm: RoomsViewModel, val factory: FakeFactory, val messages: AppMessages) {
+    private class Setup(
+        val vm: RoomsViewModel,
+        val factory: FakeFactory,
+        val messages: AppMessages,
+        val starter: PlaybackStarter,
+        val addresses: InMemoryHubAddressStore,
+    ) {
         val repo get() = factory.last
     }
 
@@ -89,9 +96,11 @@ class RoomsViewModelControlsTest {
     private fun TestScope.live(snapshot: HubSnapshot = snapshot(), follow: Boolean = false): Setup {
         val factory = FakeFactory { currentTime }
         if (follow) factory.onCreate = { it.followStream() }
-        val session = HubSession(InMemoryHubAddressStore(address), factory, backgroundScope, now = { currentTime })
+        val addresses = InMemoryHubAddressStore(address)
+        val session = HubSession(addresses, factory, backgroundScope, now = { currentTime })
         val messages = AppMessages()
-        val vm = RoomsViewModel(session, messages)
+        val starter = PlaybackStarter(backgroundScope, session, messages)
+        val vm = RoomsViewModel(session, messages, starter)
         runCurrent()
         factory.last.snapshotResult = { HubResult.Ok(snapshot) }
         vm.onVisible()
@@ -100,7 +109,7 @@ class RoomsViewModelControlsTest {
             factory.last.send(StreamSignal.Opened)
             runCurrent()
         }
-        return Setup(vm, factory, messages)
+        return Setup(vm, factory, messages, starter, addresses)
     }
 
     private fun Setup.connected(): RoomsUiState.Connected {
@@ -350,7 +359,7 @@ class RoomsViewModelControlsTest {
     fun withoutAnAddressTheStateIsNoAddress() = runViewModelTest {
         val factory = FakeFactory { currentTime }
         val session = HubSession(InMemoryHubAddressStore(), factory, backgroundScope)
-        val vm = RoomsViewModel(session, AppMessages())
+        val vm = RoomsViewModel(session, AppMessages(), PlaybackStarter(backgroundScope, session, AppMessages()))
         vm.onVisible()
         runCurrent()
         advanceTimeBy(30_000)
@@ -383,7 +392,7 @@ class RoomsViewModelControlsTest {
             backgroundScope,
             now = { currentTime },
         )
-        val vm = RoomsViewModel(session, AppMessages())
+        val vm = RoomsViewModel(session, AppMessages(), PlaybackStarter(backgroundScope, session, AppMessages()))
         // MockEngine answers on a real thread, so wait in real time for each step.
         suspend fun settle(until: () -> Boolean) {
             repeat(500) {

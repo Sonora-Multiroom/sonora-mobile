@@ -230,6 +230,8 @@ class AppBackStackTest {
     @Test
     fun radioIsSavedAsRadioAndRestored() {
         assertEquals("radio", encodeDestination(Destination.Radio))
+        assertEquals("share-targets", encodeDestination(Destination.ShareTargets))
+        assertEquals(Destination.ShareTargets, decodeDestination("share-targets"))
         assertEquals(Destination.Radio, decodeDestination("radio"))
         val s = AppBackStack(listOf(Destination.Rooms, Destination.StartPlayback(null), Destination.Radio))
         val restored = AppBackStack(s.stack.map(::encodeDestination).mapNotNull(::decodeDestination))
@@ -244,5 +246,29 @@ class AppBackStackTest {
         assertEquals(Destination.Rooms, s.currentTab)
         assertTrue(s.pop())
         assertEquals(Destination.StartPlayback(null), s.top)
+    }
+
+    @Test
+    fun aShareOpenedStartPlaybackIsSavedByItsSerialAndRestoredEqual() {
+        val opened = Destination.StartPlayback(null, shareId = 7)
+        assertEquals("share:7", encodeDestination(opened))
+        assertEquals(opened, decodeDestination("share:7"))
+    }
+
+    @Test
+    fun aShareReplacesAStartPlaybackOnTop() {
+        val s = AppBackStack(listOf(Destination.Rooms, Destination.StartPlayback("a")))
+        s.openShared(Destination.StartPlayback(null, shareId = 1))
+        assertEquals(listOf(Destination.Rooms, Destination.StartPlayback(null, shareId = 1)), s.contents())
+    }
+
+    @Test
+    fun aShareIsPushedOnAnythingElse() {
+        val s = AppBackStack(listOf(Destination.Rooms, Destination.Settings))
+        s.openShared(Destination.StartPlayback(null, shareId = 2))
+        assertEquals(
+            listOf(Destination.Rooms, Destination.Settings, Destination.StartPlayback(null, shareId = 2)),
+            s.contents(),
+        )
     }
 }

@@ -7,9 +7,11 @@ import sonora.multiroom.mobile.domain.ConsequenceLine
 import sonora.multiroom.mobile.domain.FixedTarget
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.LinkCheck
+import sonora.multiroom.mobile.domain.PendingStart
 import sonora.multiroom.mobile.domain.checkLink
 import sonora.multiroom.mobile.domain.StartConsequence
 import sonora.multiroom.mobile.domain.StartNames
+import sonora.multiroom.mobile.domain.StartOrigin
 import sonora.multiroom.mobile.domain.StartPlaybackBuilder
 import sonora.multiroom.mobile.domain.StartPlaybackContent
 import sonora.multiroom.mobile.domain.StartWhat
@@ -25,6 +27,8 @@ import sonora.multiroom.mobile.ui.session.RadioAvailability
 import sonora.multiroom.mobile.ui.session.RadioOffer
 import sonora.multiroom.mobile.ui.session.StationPicker
 import sonora.multiroom.mobile.ui.session.SessionState
+import sonora.multiroom.mobile.ui.session.SharedDrafts
+import sonora.multiroom.mobile.ui.session.ShareUse
 import sonora.multiroom.mobile.ui.session.StartAttempt
 import sonora.multiroom.mobile.ui.radio.RadioText
 import sonora.multiroom.mobile.ui.startFailureMessage
@@ -54,9 +58,15 @@ class StartPlaybackViewModel(
     private val savedState: SavedStateHandle,
     private val session: HubSession,
     private val starter: PlaybackStarter,
+    /** This entry's destination key: what the starter knows this screen's start by (MOB-011). */
+    private val owner: Any,
     private val availability: RadioAvailability,
     private val picker: StationPicker,
     store: RadioStore,
+    /** Set when a share opened the screen (MOB-011); its draft waits in [drafts]. */
+    private val shareId: Long?,
+    private val drafts: SharedDrafts,
+    private val shareUse: ShareUse,
 ) : ViewModel() {
     private val _state = MutableStateFlow(StartPlaybackUiState())
     val state: StateFlow<StartPlaybackUiState> = _state.asStateFlow()
@@ -81,13 +91,21 @@ class StartPlaybackViewModel(
      */
     private var started = false
 
+    /** A start of another screen, or of a direct share, that is still pending (MOB-011). */
+    private var other: PendingStart? = null
+
     init {
         if (fixedTarget != null && savedState.get<String>(FIXED_NAME_KEY) == null && fixedName != null) {
             savedState[FIXED_NAME_KEY] = fixedName
         }
+        if (shareId != null) takeSharedDraft(shareId)
+        val linkText = savedState.get<String>(LINK_KEY).orEmpty()
         _state.update {
             it.copy(
-                linkText = savedState.get<String>(LINK_KEY).orEmpty(),
+                linkText = linkText,
+                // Shared text that is no address says so at once, as a paste does.
+                linkMessageShown = shareId != null && checkLink(linkText) == LinkCheck.Invalid,
+                message = savedState.get<String>(SHARE_MESSAGE_KEY),
                 selectedSourceId = savedState.get<String>(SOURCE_KEY),
                 selectedTarget = fixedTarget ?: savedState.get<String>(TARGET_KEY)?.let(::decodeTarget),
                 changeSource = fixedTarget != null,
@@ -95,6 +113,12 @@ class StartPlaybackViewModel(
         }
         viewModelScope.launch { session.state.collect(::onSession) }
         viewModelScope.launch { starter.attempt.collect(::onAttempt) }
+        viewModelScope.launch {
+            starter.pending.collect { pending ->
+                other = pending?.takeIf { it.owner != owner }
+                if (!started) _state.update(::derive)
+            }
+        }
         viewModelScope.launch {
             availability.state.collect { state ->
                 val previous = offer
@@ -126,6 +150,26 @@ class StartPlaybackViewModel(
                 picker.consumePicked()
             }
         }
+    }
+
+    /**
+     * The first time, the draft moves into the saved state, which from then on is all there is; the
+     * opening preselection is skipped.
+     */
+    private fun takeSharedDraft(id: Long) {
+        drafts.take(id)?.let { draft ->
+            savedState[LINK_KEY] = draft.link
+            savedState[TARGET_KEY] = draft.target?.let(::encodeTarget)
+            savedState[SHARE_MESSAGE_KEY] = draft.message
+            savedState[EXIT_ON_CLOSE_KEY] = draft.exitOnClose
+            savedState[PRESELECTED_KEY] = true
+        }
+        if (savedState.get<Boolean>(EXIT_ON_CLOSE_KEY) == true) drafts.rememberExitOnClose(id)
+    }
+
+    /** The user moved on from the failed direct share: its message must not be restored. */
+    private fun forgetShareMessage() {
+        savedState[SHARE_MESSAGE_KEY] = null
     }
 
     // ---- Session -------------------------------------------------------------------------------
@@ -179,31 +223,51 @@ class StartPlaybackViewModel(
     private fun derive(s: StartPlaybackUiState): StartPlaybackUiState {
         // A chosen station counts only while the hub offers radio; everything below reads this one value.
         val station = rawStation?.takeIf { offer == RadioOffer.Offered }
-        val rows = radioRows(offer == RadioOffer.Offered, recent, station)
-        val content = baseContent?.let { it.copy(sources = hideListedStations(it.sources, rows, s.selectedSourceId)) }
+        val pendingElsewhere = other?.let(::otherStartOf)
+        val rows = radioRows(
+            offer == RadioOffer.Offered, recent,
+            if (pendingElsewhere != null) pendingElsewhere.station else station,
+        )
+        val shownSourceId = if (pendingElsewhere != null) pendingElsewhere.sourceId else s.selectedSourceId
+        val content = baseContent?.let { it.copy(sources = hideListedStations(it.sources, rows, shownSourceId)) }
         val what = whatOf(s, station)
         val sourceName = content?.sources?.firstOrNull { it.id == s.selectedSourceId }?.name
         val targetName = if (fixedTarget != null) s.fixed?.takeIf { it.unusable == null }?.name
         else content?.targets?.firstOrNull { it.target == s.selectedTarget }?.name
         val hasWhat = if (what is StartWhat.Source) sourceName != null else what != null
         val ready = hasWhat && targetName != null
+        val busy = s.starting || pendingElsewhere != null
         val label = when {
-            s.starting -> PlayLabel.Starting
+            busy -> PlayLabel.Starting
             ready && what is StartWhat.Source -> PlayLabel.PlaySource(sourceName!!, targetName!!)
             ready && what is StartWhat.Station -> PlayLabel.PlaySource(stationDisplayName(what.station), targetName!!)
             ready -> PlayLabel.PlayLink(targetName!!)
             else -> PlayLabel.Play
         }
-        val consequence = snapshot?.takeIf { ready }?.let { StartConsequence.of(it, what!!, s.selectedTarget!!) }
+        // What the screen's own choices would stop is not what is on screen while another start runs.
+        val consequence = snapshot?.takeIf { ready && pendingElsewhere == null }
+            ?.let { StartConsequence.of(it, what!!, s.selectedTarget!!) }
         return s.copy(
             content = content,
             selectedStation = station,
             radio = rows,
             playLabel = label,
             // A start the hub would refuse as "already playing" is not offered.
-            playEnabled = ready && !s.starting && s.connection == Connection.Live &&
+            playEnabled = ready && !busy && s.connection == Connection.Live &&
                 consequence?.line !is ConsequenceLine.AlreadyPlaying,
             consequence = consequence,
+            otherStart = pendingElsewhere,
+        )
+    }
+
+    private fun otherStartOf(pending: PendingStart): OtherStart {
+        val what = pending.what
+        return OtherStart(
+            link = (what as? StartWhat.Link)?.uri,
+            sourceId = (what as? StartWhat.Source)?.id,
+            station = (what as? StartWhat.Station)?.station,
+            target = pending.target,
+            line = pendingStartText(pending.names.source, pending.names.target),
         )
     }
 
@@ -217,8 +281,9 @@ class StartPlaybackViewModel(
 
     fun onSelectSource(id: String) {
         _state.update { current ->
-            if (current.starting || current.content?.sources?.any { it.id == id } != true) return@update current
+            if (current.locked || current.content?.sources?.any { it.id == id } != true) return@update current
             // At most one selection: a source clears the link (FR-005).
+            forgetShareMessage()
             clearStation()
             save(id, current.selectedTarget, "")
             derive(current.copy(selectedSourceId = id, linkText = "", linkMessageShown = false))
@@ -230,7 +295,8 @@ class StartPlaybackViewModel(
     /** Chosen on the radio screen or from a recent row: deselects a source and empties the link. */
     fun onSelectStation(station: Station) {
         _state.update { current ->
-            if (current.starting) return@update current
+            if (current.locked) return@update current
+            forgetShareMessage()
             rawStation = station
             savedState[STATION_KEY] = encodeStation(station)
             save(null, current.selectedTarget, "")
@@ -253,9 +319,10 @@ class StartPlaybackViewModel(
     fun onSelectTarget(target: Target) {
         if (fixedTarget != null) return
         _state.update { current ->
-            if (current.starting || current.content?.targets?.any { it.target == target && it.selectable } != true) {
+            if (current.locked || current.content?.targets?.any { it.target == target && it.selectable } != true) {
                 return@update current
             }
+            forgetShareMessage()
             save(current.selectedSourceId, target, current.linkText)
             derive(current.copy(selectedTarget = target))
         }
@@ -278,8 +345,9 @@ class StartPlaybackViewModel(
 
     private fun setLink(text: String, showMessage: Boolean) {
         _state.update { current ->
-            if (current.starting) return@update current
+            if (current.locked) return@update current
             val check = checkLink(text)
+            if (text != current.linkText) forgetShareMessage()
             val sourceId = if (check == LinkCheck.Empty) current.selectedSourceId else null
             // The message appears on request and only for invalid text; it clears once the text is fine.
             val shown = check == LinkCheck.Invalid && (showMessage || current.linkMessageShown)
@@ -309,23 +377,32 @@ class StartPlaybackViewModel(
         }
         val names = StartNames(sourceName, targetName)
         pendingNames = names
-        starter.start(what, target, names)
+        forgetShareMessage()
+        val origin = if (shareId != null) StartOrigin.Share else StartOrigin.StartPlayback
+        if (shareId != null) shareUse.record(target)
+        starter.start(what, target, names, origin, owner)
     }
 
     private fun onAttempt(attempt: StartAttempt?) {
+        // Another screen's start is none of this one's business (MOB-011).
+        if (attempt != null && attempt.owner != owner) return
         when (attempt) {
-            null -> if (!started) _state.update { derive(it.copy(starting = false)) }
-            StartAttempt.Starting -> _state.update { derive(it.copy(starting = true)) }
+            null -> if (!started && _state.value.starting) {
+                _state.update { derive(it.copy(starting = false)) }
+                // What the hub reported while the start ran was left aside.
+                onSession(session.state.value)
+            }
+            is StartAttempt.Starting -> _state.update { derive(it.copy(starting = true)) }
             is StartAttempt.Done -> {
                 val name = pendingNames?.target ?: ""
                 // Stays as it was ("Starting…", selections locked) until the screen is gone.
                 started = true
                 _state.update { it.copy(exit = StartExit.Started(attempt.route.id, attempt.startedAfterSeq, name)) }
-                starter.consume()
+                starter.consume(owner)
             }
             is StartAttempt.Failed -> {
                 _state.update { derive(it.copy(starting = false, message = startFailureMessage(attempt.failure))) }
-                starter.consume()
+                starter.consume(owner)
                 // What the hub reported while the start ran was left aside, and may be all it says.
                 onSession(session.state.value)
             }
@@ -336,8 +413,9 @@ class StartPlaybackViewModel(
 
     /** Close or Back. A start in flight carries on and reports to Rooms (research R9). */
     fun onClose() {
-        starter.detach()
-        _state.update { it.copy(exit = StartExit.Closed) }
+        starter.detach(owner)
+        val exit = if (savedState.get<Boolean>(EXIT_ON_CLOSE_KEY) == true) StartExit.ExitApp else StartExit.Closed
+        _state.update { it.copy(exit = exit) }
     }
 
     /** Foreground only: the screen calls this while it is visible (FR-002). */
@@ -368,7 +446,7 @@ class StartPlaybackViewModel(
     fun consumeExit() = _state.update { it.copy(exit = null) }
 
     override fun onCleared() {
-        starter.detach()
+        starter.detach(owner)
     }
 
     private companion object {
@@ -378,6 +456,8 @@ class StartPlaybackViewModel(
         const val LINK_KEY = "link"
         const val PRESELECTED_KEY = "preselected"
         const val FIXED_NAME_KEY = "fixedName"
+        const val SHARE_MESSAGE_KEY = "shareMessage"
+        const val EXIT_ON_CLOSE_KEY = "exitOnClose"
 
         fun encodeTarget(t: Target): String = when (t) {
             is Target.Room -> "room:${t.id}"

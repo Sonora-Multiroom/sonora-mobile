@@ -12,4 +12,5 @@ onFlowComplete:
 - tapOn: { text: Rooms, index: 0 }
 - assertVisible: "Hub connection: Connected, ${HUB}. Change address"
 - assertVisible: { text: "Playing · ${STREAM_NAME}", below: "${SOLO_NAME}" }
-- assertVisible: "Sonora .* Build .*"
+# A CI build reads "Build N (sha)", a local one "Local build".
+- assertVisible: "Sonora .* (Build .*|Local build)"

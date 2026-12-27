@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rooms · starting</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F12}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #F2A541;outline-offset:2px}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.f{fill:currentColor;stroke:none}
+.pill:focus-within{box-shadow:0 0 0 2px #F2A541}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.pulse{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0E0F12; color: #F2F1EE; font-family: 'DM Sans', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+<header style="padding: 28px 20px 8px; display: flex; align-items: flex-start; justify-content: space-between">
+<div>
+<h1 style="margin: 0; font-family: Sora, sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Rooms</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #9A9DA6">{{inUse}}</p>
+</div>
+<button aria-label="Mute all rooms" style="width: 44px; height: 44px; border-radius: 22px; background: #17191E; color: #F2F1EE; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M17 9l5 6M22 9l-5 6"></path></svg>
+</button>
+</header>
+
+<main style="flex-grow: 1; padding: 12px 20px 0; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9A9DA6">Now playing</h2>
+
+<sc-if value="{{starting}}" hint-placeholder-val="{{ true }}">
+<section role="status" aria-label="Starting a link in Bedroom" style="border-radius: 22px; padding: 14px; border: 1px dashed #3A3E46; background: #121418; display: flex; align-items: center; gap: 12px">
+<div style="width: 56px; height: 56px; border-radius: 14px; background: #3A1E14; color: #FF8A5B; display: flex; align-items: center; justify-content: center">
+<svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>
+</div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-family: Sora, sans-serif; font-size: 17px; font-weight: 600">Bedroom</span>
+<span style="font-size: 14px">Link</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #C9CBD1">
+<span class="pulse" style="width: 7px; height: 7px; border-radius: 50%; background: #F2A541; flex-shrink: 0"></span>
+Starting…
+</span>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{started}}" hint-placeholder-val="{{ false }}">
+<section style="background: #17191E; border-radius: 22px; padding: 14px 14px 4px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="NowPlaying.dc.html" style="flex-grow: 1; display: flex; align-items: center; gap: 12px; min-width: 0">
+<div style="width: 56px; height: 56px; border-radius: 14px; background: #3A1E14; color: #FF8A5B; display: flex; align-items: center; justify-content: center">
+<svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>
+</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-family: Sora, sans-serif; font-size: 17px; font-weight: 600">Bedroom</span>
+<span style="font-size: 14px">Flickermood</span>
+<span style="font-size: 13px; color: #9A9DA6">Link · Playing</span>
+</div>
+</a>
+<button aria-label="Stop Bedroom" style="width: 48px; height: 48px; border-radius: 24px; background: #2C3038; color: #F2F1EE; display: flex; align-items: center; justify-content: center">
+<svg class="i f" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
+</button>
+</div>
+<div class="pill" style="position: relative; height: 44px; margin: 8px 0 10px; border-radius: 22px; background: #22252B; overflow: hidden">
+<div style="position: absolute; left: 0; top: 0; bottom: 0; width: 35%; background: #4A3412"></div>
+<div style="position: absolute; inset: 0; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none">
+<svg class="i" style="color: #F2A541" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M17 9a4 4 0 0 1 0 6"></path></svg>
+<span style="font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums">35%</span>
+</div>
+<input type="range" aria-label="Bedroom volume" min="0" max="100" value="35" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize">
+</div>
+</section>
+</sc-if>
+
+<section style="background: #17191E; border-radius: 22px; padding: 14px 14px 4px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="NowPlaying.dc.html" style="flex-grow: 1; display: flex; align-items: center; gap: 12px; min-width: 0">
+<div style="width: 56px; height: 56px; border-radius: 14px; background: #3A2A12; color: #F2A541; display: flex; align-items: center; justify-content: center">
+<svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"></path></svg>
+</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="font-family: Sora, sans-serif; font-size: 17px; font-weight: 600">Downstairs</span>
+<span style="font-size: 11px; font-weight: 600; color: #C9CBD1; background: #262A31; border-radius: 6px; padding: 2px 6px">Group</span>
+</div>
+<span style="font-size: 14px">Radio Paradise</span>
+<span style="font-size: 13px; color: #9A9DA6">Living Room + Kitchen · Live stream</span>
+</div>
+</a>
+<button aria-label="Stop Downstairs" style="width: 48px; height: 48px; border-radius: 24px; background: #2C3038; color: #F2F1EE; display: flex; align-items: center; justify-content: center">
+<svg class="i f" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
+</button>
+</div>
+<div class="pill" style="position: relative; height: 44px; margin: 8px 0 10px; border-radius: 22px; background: #22252B; overflow: hidden">
+<div style="position: absolute; left: 0; top: 0; bottom: 0; width: 70%; background: #4A3412"></div>
+<div style="position: absolute; inset: 0; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none">
+<svg class="i" style="color: #F2A541" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M17 9a4 4 0 0 1 0 6"></path></svg>
+<span style="font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums">70%</span>
+</div>
+<input type="range" aria-label="Downstairs volume" min="0" max="100" value="70" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize">
+</div>
+</section>
+
+<h2 style="margin: 8px 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9A9DA6">Idle</h2>
+<section style="background: #17191E; border-radius: 22px; padding: 4px 14px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 64px; border-bottom: 1px solid #22252B">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #22252B; color: #C9CBD1; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"></rect><circle cx="12" cy="14" r="3"></circle><circle cx="12" cy="7" r="1"></circle></svg>
+</div>
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600">Office</span>
+<span style="font-size: 13px; color: #9A9DA6">Nothing playing</span>
+</div>
+<a href="StartPlayback.dc.html" aria-label="Play something in Office" style="width: 44px; height: 44px; border-radius: 22px; background: #262A31; color: #F2A541; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+</a>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 64px">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #1B1D22; color: #6E727B; display: flex; align-items: center; justify-content: center">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"></rect><circle cx="12" cy="14" r="3"></circle><circle cx="12" cy="7" r="1"></circle></svg>
+</div>
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600; color: #9A9DA6">Patio</span>
+<span style="font-size: 13px; color: #9A9DA6">Turned off</span>
+</div>
+<span style="font-size: 12px; font-weight: 600; color: #9A9DA6; border: 1px solid #2C3038; border-radius: 8px; padding: 4px 8px">Off</span>
+</div>
+</section>
+</main>
+
+<div style="padding: 12px 20px">
+<a href="StartPlaybackPending.dc.html" style="height: 56px; border-radius: 28px; background: #F2A541; color: #1A1206; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 600">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+Play something
+</a>
+</div>
+
+<nav aria-label="Main" style="height: 76px; box-sizing: border-box; border-top: 1px solid #1F2228; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 6px">
+<a href="RoomsStarting.dc.html" aria-current="page" style="min-width: 72px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; color: #F2A541">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>
+Rooms
+</a>
+<a href="#" style="min-width: 72px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #9A9DA6">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l6 16"></path></svg>
+Sources
+</a>
+<a href="SettingsShare.dc.html" style="min-width: 72px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #9A9DA6">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
+Settings
+</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phase":{"editor":"enum","options":["Starting","Playing"],"default":"Starting"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // Starting: the app sent the start and the hub has not answered. Playing: the hub reported the playback.
+    const playing = (this.props.phase ?? 'Starting') === 'Playing';
+    return {
+      starting: !playing,
+      started: playing,
+      // A pending start is not a room in use until the hub says it plays.
+      inUse: playing ? '3 of 5 rooms in use' : '2 of 5 rooms in use'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@ package sonora.multiroom.mobile.ui.rooms
 
 import sonora.multiroom.mobile.domain.RoomsContent
 import sonora.multiroom.mobile.ui.session.Connection
+import sonora.multiroom.mobile.ui.showWhenVisible
 import sonora.multiroom.mobile.ui.theme.SonoraIcons
 import sonora.multiroom.mobile.ui.theme.SonoraTheme
 import androidx.compose.foundation.background
@@ -61,17 +62,21 @@ fun RoomsScreen(
     val state by viewModel.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     // One message at a time; consumed once shown (FR-018).
     val message = (state as? RoomsUiState.Connected)?.message
-    LaunchedEffect(message) {
+    LaunchedEffect(message, lifecycleOwner) {
         if (message != null) {
-            snackbar.showSnackbar(message)
-            viewModel.consumeMessage()
+            lifecycleOwner.lifecycle.showWhenVisible(
+                message,
+                show = { snackbar.showSnackbar(it) },
+                shown = viewModel::consumeMessage,
+            )
         }
     }
 
     // Poll only while this screen is visible and the app is in the foreground (FR-005, SC-006).
-    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.onVisible()
@@ -276,8 +281,9 @@ private fun RoomsList(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (content.cards.isNotEmpty()) {
+        if (content.cards.isNotEmpty() || content.starting != null) {
             item(key = "now-playing-label") { SectionLabel("Now playing") }
+            content.starting?.let { card -> item(key = "starting") { StartingCardView(card, stale = stale) } }
             itemsIndexed(content.cards, key = { _, card -> card.key }) { index, card ->
                 // Remembered so a reorder does not change the delay, which would restart the marquee.
                 val startDelay = remember(card.sourceName) { marqueeStartDelay(index) }

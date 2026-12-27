@@ -21,9 +21,25 @@ sealed interface PlayLabel {
 sealed interface StartExit {
     data object Closed : StartExit
 
+    /** Leave the app: the share that opened this screen is what started it (MOB-011). */
+    data object ExitApp : StartExit
+
     /** Replace this screen with Now Playing for [routeId] (FR-015). */
     data class Started(val routeId: String, val startedAfterSeq: Long, val targetName: String) : StartExit
 }
+
+/**
+ * Another start that is still pending, shown in place of the screen's own choices, which wait
+ * untouched until it has finished (MOB-011).
+ */
+data class OtherStart(
+    val link: String?,
+    val sourceId: String?,
+    val station: Station?,
+    val target: Target,
+    /** "Starting <what> in <target>…". */
+    val line: String,
+)
 
 data class StartPlaybackUiState(
     /** Null: no hub address saved. */
@@ -61,4 +77,13 @@ data class StartPlaybackUiState(
     /** One-shot failure text (FR-016). */
     val message: String? = null,
     val exit: StartExit? = null,
-)
+    val otherStart: OtherStart? = null,
+) {
+    /** What the screen draws as chosen: its own choices, or the pending start's. */
+    val shownLinkText: String get() = if (otherStart != null) otherStart.link.orEmpty() else linkText
+    val shownSourceId: String? get() = if (otherStart != null) otherStart.sourceId else selectedSourceId
+    val shownTarget: Target? get() = otherStart?.target ?: selectedTarget
+
+    /** Nothing can be changed or started. */
+    val locked: Boolean get() = starting || otherStart != null
+}

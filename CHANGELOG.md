@@ -6,6 +6,21 @@ User-facing changes to the Sonora Multiroom mobile app, one entry per feature. T
 the feature's spec folder and pull request. Repository-only changes (documentation, CI, tooling)
 are listed under "Development" when they affect contributors.
 
+## [0.11.0-alpha] - Unreleased
+
+Share a link from another app and play it in a room ([spec](specs/011-share-link-to-room/), pull
+request to follow).
+
+### Added
+
+- Share a link from YouTube, SoundCloud or any app to Sonora: Start Playback opens with the link
+  filled in.
+- On Android 10 and later the share sheet also offers your rooms and groups. Pick one and the link
+  plays there at once if it is idle; if something plays there, Start Playback opens and says what
+  will stop.
+- A "Starting…" card on Rooms for every start the hub has not answered yet.
+- "Play from other apps" in Settings: choose which rooms and groups the share sheet offers.
+
 ## [0.10.1-alpha] - Unreleased
 
 The app says why the hub refused a start or a move ([spec](specs/tiny/play-failure-reason.md),

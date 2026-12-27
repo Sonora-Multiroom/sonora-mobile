@@ -38,6 +38,8 @@ data class SonoraColors(
     /** The Now Playing panel behind a stream, and the Playing chip. */
     val streamPanel: Color = Color(0xFF2A1F10),
     val sheetHandle: Color = Color(0xFF3A3E46),
+    /** Behind the "Starting…" card (design RoomsStarting): below the surface, not yet a playback. */
+    val surfaceSunken: Color = Color(0xFF121418),
     val scrim: Color = Color(0xB8050608),
     /** Black at 40 %: behind the "Live stream" badge. */
     val badgeScrim: Color = Color(0x66000000),

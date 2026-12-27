@@ -197,4 +197,14 @@ class ContrastTest {
         assertText("accent on surface (Playing line)", c.accent, c.surface)
         assertText("text on outline (selected tab)", c.text, c.outline)
     }
+
+    // ---- The "Starting…" card (MOB-011) -------------------------------------------------------
+
+    @Test
+    fun startingCardPairs() {
+        assertText("text on surfaceSunken", c.text, c.surfaceSunken)
+        assertText("textSoft on surfaceSunken", c.textSoft, c.surfaceSunken)
+        assertText("stale text on surfaceSunken", c.textMuted, c.surfaceSunken)
+        assertGraphic("link icon colour on surfaceSunken", c.kindLink.icon, c.surfaceSunken)
+    }
 }

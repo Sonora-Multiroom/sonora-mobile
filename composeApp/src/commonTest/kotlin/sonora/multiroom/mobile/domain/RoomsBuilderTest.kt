@@ -46,8 +46,8 @@ class RoomsBuilderTest {
         masterMuted: Boolean = false,
     ) = HubSnapshot(rooms, groups, routes, sources, masterMuted)
 
-    private fun build(s: HubSnapshot): RoomsContent.Rooms {
-        val content = RoomsBuilder.build(s)
+    private fun build(s: HubSnapshot, pending: PendingStart? = null): RoomsContent.Rooms {
+        val content = RoomsBuilder.build(s, pending)
         assertIs<RoomsContent.Rooms>(content)
         return content
     }
@@ -421,7 +421,7 @@ class RoomsBuilderTest {
 
     @Test
     fun noRoomsIsItsOwnState() {
-        assertEquals(RoomsContent.NoRooms, RoomsBuilder.build(snapshot()))
+        assertEquals(RoomsContent.NoRooms, RoomsBuilder.build(snapshot(), null))
     }
 
     // ---- 006: the rooms the hub lists (contract fixture "2026-10-17") ----------------------------
@@ -496,5 +496,95 @@ class RoomsBuilderTest {
         assertEquals(SourceKind.Radio, card.kind)
         assertEquals(CardStatus.LiveStream, card.status)
         assertEquals(CardAction.Stop, card.action)
+    }
+
+    // ---- The "Starting…" card (MOB-011) ----------------------------------------------------------
+
+    private val jazzFm = source("jazz", "http://jazz.example/s", name = "Jazz FM")
+    private val idleHouse = snapshot(
+        rooms = listOf(room("living", "Living Room"), room("kitchen", "Kitchen"), room("office", "Office")),
+        groups = listOf(group("down", listOf("living", "kitchen"), name = "Downstairs")),
+        sources = listOf(jazzFm, playlist),
+    )
+
+    private fun pending(
+        what: StartWhat = StartWhat.Link("https://x.org/a"),
+        target: Target = Target.Room("office"),
+        sourceName: String? = null,
+        targetName: String = "Office",
+        routeId: String? = null,
+    ) = PendingStart(
+        what, target, StartNames(sourceName, targetName), StartOrigin.DirectShare, HubAddress("http://hub:8080"),
+        owner = null, routeId = routeId,
+    )
+
+    @Test
+    fun withoutAPendingStartThereIsNoStartingCard() {
+        assertNull(build(idleHouse).starting)
+    }
+
+    @Test
+    fun aPendingLinkOnAnIdleRoomIsACardNamedForTheRoom() {
+        val c = build(idleHouse, pending())
+        assertEquals(StartingCard("Office", isGroup = false, what = "Link", kind = SourceKind.Link), c.starting)
+        assertEquals(listOf("Kitchen", "Living Room"), c.idle.map { it.name })
+        assertEquals(0, c.inUse)
+        assertTrue(c.cards.isEmpty())
+    }
+
+    @Test
+    fun aPendingStationIsNamedAndWearsTheRadioKind() {
+        val mango = Station("u1", "radiobrowser://u1", "MANGORADIO", "DE", "MP3", 128)
+        val c = build(idleHouse, pending(StartWhat.Station(mango), sourceName = "MANGORADIO"))
+        assertEquals("MANGORADIO", c.starting?.what)
+        assertEquals(SourceKind.Radio, c.starting?.kind)
+    }
+
+    @Test
+    fun aPendingSourceHasItsNameAndItsKind() {
+        val c = build(idleHouse, pending(StartWhat.Source("playlist"), sourceName = "Morning playlist"))
+        assertEquals("Morning playlist", c.starting?.what)
+        assertEquals(SourceKind.File, c.starting?.kind)
+    }
+
+    @Test
+    fun aPendingGroupStartTakesAllItsRoomsOutOfIdleWithoutCountingThem() {
+        val c = build(idleHouse, pending(target = Target.Group("down"), targetName = "Downstairs"))
+        assertEquals("Downstairs", c.starting?.title)
+        assertEquals(true, c.starting?.isGroup)
+        assertEquals(listOf("Office"), c.idle.map { it.name })
+        assertEquals(0, c.inUse)
+    }
+
+    @Test
+    fun aBusyRoomKeepsItsCardBesideTheStartingOne() {
+        val busy = idleHouse.copy(routes = listOf(route("r1", "jazz", Target.Room("office"))))
+        val c = build(busy, pending())
+        assertEquals(listOf("r1"), c.cards.map { it.key })
+        assertEquals("Office", c.starting?.title)
+        assertEquals(1, c.inUse)
+    }
+
+    @Test
+    fun theCardGivesWayOnceTheRouteTheHubNamedIsListed() {
+        val started = idleHouse.copy(routes = listOf(route("r9", "jazz", Target.Room("office"))))
+        val c = build(started, pending(routeId = "r9"))
+        assertNull(c.starting)
+        assertEquals(listOf("r9"), c.cards.map { it.key })
+    }
+
+    @Test
+    fun theCardGivesWayToAMatchingRouteBeforeTheAnswer() {
+        val started = idleHouse.copy(routes = listOf(route("r9", "jazz", Target.Room("office"))))
+        val c = build(started, pending(StartWhat.Source("jazz"), sourceName = "Jazz FM"))
+        assertNull(c.starting)
+        assertEquals(listOf("r9"), c.cards.map { it.key })
+    }
+
+    @Test
+    fun aTargetTheSnapshotNoLongerListsKeepsTheNameItHadWhenSent() {
+        val c = build(idleHouse, pending(target = Target.Room("gone"), targetName = "Attic"))
+        assertEquals("Attic", c.starting?.title)
+        assertEquals(3, c.idle.size)
     }
 }

@@ -3,6 +3,7 @@ package sonora.multiroom.mobile.ui.settings
 import sonora.multiroom.mobile.data.HubAddressStore
 import sonora.multiroom.mobile.data.HubRepositoryFactory
 import sonora.multiroom.mobile.data.HubResult
+import sonora.multiroom.mobile.data.ShareSelectionStore
 import sonora.multiroom.mobile.domain.HubAddress
 import sonora.multiroom.mobile.domain.HubSnapshot
 import sonora.multiroom.mobile.domain.ItemKey
@@ -22,11 +23,13 @@ import sonora.multiroom.mobile.ui.session.SessionState
 import sonora.multiroom.mobile.ui.session.SettingsActions
 import sonora.multiroom.mobile.ui.session.SettingsNavigator
 import sonora.multiroom.mobile.ui.session.SettingsTab
+import sonora.multiroom.mobile.ui.sharetargets.offeredContent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,6 +56,7 @@ class SettingsViewModel(
     private val navigator: SettingsNavigator,
     private val actions: SettingsActions,
     private val repositoryFactory: HubRepositoryFactory,
+    selections: ShareSelectionStore,
     private val now: () -> Instant = { Clock.System.now() },
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) : ViewModel() {
@@ -82,9 +86,18 @@ class SettingsViewModel(
 
     private val overlay = combine(removals, extensions, ::Overlay)
 
+    /** The count on the "Play from other apps" row; null while no rooms or groups are known. */
+    private val offered = offeredContent(session, selections)
+        .map { content -> content?.takeIf { it.total > 0 }?.let { OfferedCount(it.selectedCount, it.total) } }
+        // The rest of the screen does not wait for the stored selection to be read.
+        .onStart { emit(null) }
+
     val state: StateFlow<SettingsUiState> =
-        combine(session.state, navigator.tab, local, actions.pending, overlay) { s, tab, local, pending, overlay ->
+        combine(
+            combine(session.state, offered, ::Pair), navigator.tab, local, actions.pending, overlay,
+        ) { (s, offered), tab, local, pending, overlay ->
             SettingsUiState(
+                offered = offered,
                 hub = hubRow(s),
                 tab = tab,
                 body = bodyOf(s, pending, overlay.removals),
@@ -129,6 +142,14 @@ class SettingsViewModel(
     }
 
     init {
+        // Only requests made from now on: an earlier one closed nothing of this view model's.
+        val before = navigator.dismissals.value
+        viewModelScope.launch {
+            navigator.dismissals.filter { it != before }.collect {
+                onSheetClosed()
+                onConfirmCancel()
+            }
+        }
         viewModelScope.launch {
             actions.messages.collect { text -> local.update { it.copy(message = text) } }
         }

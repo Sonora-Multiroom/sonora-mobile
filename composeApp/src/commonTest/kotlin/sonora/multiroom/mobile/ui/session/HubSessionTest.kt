@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -315,6 +316,18 @@ class HubSessionTest {
         val s = setup()
         advanceTimeBy(30_000); runCurrent()
         assertEquals(0, s.repo.snapshotCalls)
+    }
+
+    @Test
+    fun isHeldWhileAnyScreenHoldsTheSession() = runTest {
+        val s = setup()
+        assertFalse(s.session.isHeld)
+        s.session.acquire()
+        s.session.acquire()
+        s.session.release()
+        assertTrue(s.session.isHeld)
+        s.session.release()
+        assertFalse(s.session.isHeld)
     }
 
     @Test

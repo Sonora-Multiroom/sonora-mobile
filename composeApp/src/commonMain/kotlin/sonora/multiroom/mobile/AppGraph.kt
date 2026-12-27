@@ -4,17 +4,20 @@ import sonora.multiroom.mobile.data.ClientIdStore
 import sonora.multiroom.mobile.data.DataStoreClientIdStore
 import sonora.multiroom.mobile.data.DataStoreHubAddressStore
 import sonora.multiroom.mobile.data.DataStoreRadioStore
+import sonora.multiroom.mobile.data.DataStoreShareSelectionStore
+import sonora.multiroom.mobile.data.ShareSelectionStore
 import sonora.multiroom.mobile.data.RadioStore
 import sonora.multiroom.mobile.data.createPreferencesDataStore
 import sonora.multiroom.mobile.data.HubAddressStore
 import sonora.multiroom.mobile.data.HubRepositoryFactory
 import sonora.multiroom.mobile.data.KtorHubRepositoryFactory
 import sonora.multiroom.mobile.data.createHubHttpClient
-import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.data.httpEngine
+import sonora.multiroom.mobile.ui.nav.Destination
 import sonora.multiroom.mobile.ui.nowplaying.NowPlayingViewModel
 import sonora.multiroom.mobile.ui.radio.RadioViewModel
 import sonora.multiroom.mobile.ui.rooms.RoomsViewModel
+import sonora.multiroom.mobile.ui.session.AppCommands
 import sonora.multiroom.mobile.ui.session.AppMessages
 import sonora.multiroom.mobile.ui.session.HubSession
 import sonora.multiroom.mobile.ui.session.PlaybackStarter
@@ -23,6 +26,12 @@ import sonora.multiroom.mobile.ui.session.RecentStationTracker
 import sonora.multiroom.mobile.ui.session.StationPicker
 import sonora.multiroom.mobile.ui.session.SettingsActions
 import sonora.multiroom.mobile.ui.session.SettingsNavigator
+import sonora.multiroom.mobile.ui.session.ShareCoordinator
+import sonora.multiroom.mobile.ui.session.ShareTargetPublisher
+import sonora.multiroom.mobile.ui.session.ShareTargetSync
+import sonora.multiroom.mobile.ui.session.ShareUse
+import sonora.multiroom.mobile.ui.sharetargets.ShareTargetsViewModel
+import sonora.multiroom.mobile.ui.session.SharedDrafts
 import sonora.multiroom.mobile.ui.startplayback.StartPlaybackViewModel
 import sonora.multiroom.mobile.ui.settings.SettingsViewModel
 import androidx.datastore.core.DataStore
@@ -37,18 +46,30 @@ class AppGraph(
     val addressStore: HubAddressStore,
     val radioStore: RadioStore,
     clientIdStore: ClientIdStore,
+    private val shareSelectionStore: ShareSelectionStore,
     val repositoryFactory: HubRepositoryFactory = KtorHubRepositoryFactory(createHubHttpClient(httpEngine().create())),
+    /** The platform's direct-share targets; null where there are none (MOB-011). */
+    private val publisher: ShareTargetPublisher? = null,
 ) {
     /**
      * Production wiring: the platform only supplies where the two preferences files live.
      * [clientIdPath] must be a file that backups leave out.
      */
-    constructor(dataStorePath: String, clientIdPath: String) :
-        this(createPreferencesDataStore(dataStorePath), createPreferencesDataStore(clientIdPath))
+    constructor(dataStorePath: String, clientIdPath: String, publisher: ShareTargetPublisher? = null) :
+        this(createPreferencesDataStore(dataStorePath), createPreferencesDataStore(clientIdPath), publisher)
 
     // One DataStore for the one preferences file, shared by both stores.
-    private constructor(dataStore: DataStore<Preferences>, clientIds: DataStore<Preferences>) :
-        this(DataStoreHubAddressStore(dataStore), DataStoreRadioStore(dataStore), DataStoreClientIdStore(clientIds))
+    private constructor(
+        dataStore: DataStore<Preferences>,
+        clientIds: DataStore<Preferences>,
+        publisher: ShareTargetPublisher?,
+    ) : this(
+        DataStoreHubAddressStore(dataStore),
+        DataStoreRadioStore(dataStore),
+        DataStoreClientIdStore(clientIds),
+        DataStoreShareSelectionStore(dataStore),
+        publisher = publisher,
+    )
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -76,16 +97,38 @@ class AppGraph(
     /** Runs Settings' switch changes so they outlive the screen (research R5). */
     val settingsActions = SettingsActions(appScope, session, messages)
 
-    fun settingsViewModel() = SettingsViewModel(session, addressStore, settingsNavigator, settingsActions, repositoryFactory)
+    /** Drafts for the Start Playback a share opens (MOB-011). */
+    val sharedDrafts = SharedDrafts()
+
+    /** Navigation asked for from outside a screen. */
+    val commands = AppCommands()
+
+    /** Takes every share and launcher entry the platform receives. */
+    private val shareUse = ShareUse(session, publisher, shareSelectionStore, appScope)
+    val shareCoordinator = ShareCoordinator(appScope, session, starter, sharedDrafts, commands, messages, shareUse)
+
+    init {
+        // Follows the session in the app's scope; nothing else needs to hold on to it.
+        publisher?.let { ShareTargetSync(appScope, session, it, shareSelectionStore) }
+    }
+
+    fun settingsViewModel() = SettingsViewModel(
+        session, addressStore, settingsNavigator, settingsActions, repositoryFactory, shareSelectionStore,
+    )
+
+    fun shareTargetsViewModel() = ShareTargetsViewModel(session, shareSelectionStore)
 
     fun nowPlayingViewModel(routeId: String, savedState: SavedStateHandle, startedAfterSeq: Long? = null, targetName: String? = null) =
         NowPlayingViewModel(routeId, savedState, session, messages, startedAfterSeq, targetName)
 
-    fun startPlaybackViewModel(targetId: String?, fixedTarget: Target?, fixedName: String?, savedState: SavedStateHandle) =
-        StartPlaybackViewModel(targetId, fixedTarget, fixedName, savedState, session, starter, radioAvailability, stationPicker, radioStore)
+    fun startPlaybackViewModel(key: Destination.StartPlayback, savedState: SavedStateHandle) =
+        StartPlaybackViewModel(
+            key.targetId, key.fixedTarget, key.fixedName, savedState, session, starter, key, radioAvailability,
+            stationPicker, radioStore, key.shareId, sharedDrafts, shareUse,
+        )
 
     fun radioViewModel(savedState: SavedStateHandle, region: () -> String) =
         RadioViewModel(savedState, session, radioAvailability, stationPicker, radioStore, region)
 
-    fun roomsViewModel() = RoomsViewModel(session, messages)
+    fun roomsViewModel() = RoomsViewModel(session, messages, starter)
 }

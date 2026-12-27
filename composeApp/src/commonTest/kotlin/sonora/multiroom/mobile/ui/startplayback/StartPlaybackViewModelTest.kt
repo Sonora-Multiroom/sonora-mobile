@@ -24,6 +24,9 @@ import sonora.multiroom.mobile.domain.RouteStatus
 import sonora.multiroom.mobile.domain.Source
 import sonora.multiroom.mobile.domain.SourceKind
 import sonora.multiroom.mobile.domain.SourceOrigin
+import sonora.multiroom.mobile.domain.StartNames
+import sonora.multiroom.mobile.domain.StartOrigin
+import sonora.multiroom.mobile.domain.StartWhat
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.runViewModelTest
 import sonora.multiroom.mobile.ui.rooms.FakeFactory
@@ -33,6 +36,16 @@ import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
 import sonora.multiroom.mobile.ui.session.PlaybackStarter
 import sonora.multiroom.mobile.ui.session.RadioAvailability
+import sonora.multiroom.mobile.ui.session.SharedDraft
+import sonora.multiroom.mobile.ui.session.SharedDrafts
+import sonora.multiroom.mobile.ui.session.ShareUse
+import sonora.multiroom.mobile.data.InMemoryShareSelectionStore
+import sonora.multiroom.mobile.ui.session.FakeShareTargetPublisher
+import sonora.multiroom.mobile.domain.ShareTargetKey
+import sonora.multiroom.mobile.domain.hubKeyOf
+import sonora.multiroom.mobile.domain.shareTargetId
+import sonora.multiroom.mobile.ui.session.StartAttempt
+import sonora.multiroom.mobile.ui.StartFailure
 import sonora.multiroom.mobile.ui.session.StationPicker
 import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.launch
@@ -49,6 +62,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StartPlaybackViewModelTest {
+    /** The token of the screen under test; "other" stands for any other screen. */
+    private val SCREEN = "screen"
+
     private val address = HubAddress("http://hub:8080")
     private val bedroom = Target.Room("bedroom")
 
@@ -76,6 +92,8 @@ class StartPlaybackViewModelTest {
         val availability: RadioAvailability,
         val store: InMemoryRadioStore,
         val addresses: InMemoryHubAddressStore,
+        val drafts: SharedDrafts,
+        val publisher: FakeShareTargetPublisher,
     ) {
         val repo get() = factory.last
         val ui get() = vm.state.value
@@ -90,6 +108,9 @@ class StartPlaybackViewModelTest {
         visible: Boolean = true,
         radio: Boolean = false,
         store: InMemoryRadioStore = InMemoryRadioStore(),
+        shared: SharedDraft? = null,
+        drafts: SharedDrafts = SharedDrafts(now = { 1L }),
+        shareId: Long? = shared?.let(drafts::put),
         script: (sonora.multiroom.mobile.ui.rooms.FakeRepository) -> Unit = {},
     ): Setup {
         val factory = FakeFactory { currentTime }
@@ -105,10 +126,16 @@ class StartPlaybackViewModelTest {
         script(factory.last)
         val availability = RadioAvailability(session, backgroundScope)
         val picker = StationPicker()
-        val vm = StartPlaybackViewModel(initialTargetId, fixedTarget, fixedName, handle, session, starter, availability, picker, store)
+        val publisher = FakeShareTargetPublisher()
+        val vm = StartPlaybackViewModel(
+            initialTargetId, fixedTarget, fixedName, handle, session, starter, SCREEN, availability, picker, store,
+            shareId, drafts, ShareUse(session, publisher, InMemoryShareSelectionStore(), backgroundScope),
+        )
         if (visible) vm.onVisible()
         runCurrent()
-        return Setup(vm, session, factory, starter, posted, handle, picker, availability, store, addresses)
+        return Setup(
+            vm, session, factory, starter, posted, handle, picker, availability, store, addresses, drafts, publisher,
+        )
     }
 
     private fun Setup.refresh(snapshot: HubSnapshot) {
@@ -359,6 +386,303 @@ class StartPlaybackViewModelTest {
         assertEquals(StartExit.Closed, s.ui.exit)
         advanceTimeBy(100); runCurrent()
         assertEquals(listOf("Couldn't start playback"), s.posted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun closingAScreenDoesNotDetachAnotherScreensStart() = runViewModelTest {
+        val s = live()
+        s.repo.startDelayMs = 100
+        s.repo.startResults += HubResult.Err(HubError.Rejected(422, null))
+        s.starter.start(StartWhat.Source("jazz"), bedroom, StartNames("Jazz24", "Bedroom"), StartOrigin.StartPlayback, "other")
+        runCurrent()
+        s.vm.onClose()
+        advanceTimeBy(100); runCurrent()
+        assertEquals(StartAttempt.Failed("other", StartFailure.Other), s.starter.attempt.value)
+        assertEquals(emptyList(), s.posted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun systemBackSendsALateFailureToRoomsAndNotToTheClosingScreen() = runViewModelTest {
+        val s = live()
+        s.pickJazzInBedroom()
+        s.repo.startDelayMs = 100
+        s.repo.startResults += HubResult.Err(HubError.Rejected(422, null))
+        s.vm.onPlay(); runCurrent()
+        // AppNavigation detaches the entry at once; the view model is cleared only after the animation.
+        s.starter.detach(SCREEN)
+        advanceTimeBy(100); runCurrent()
+        assertEquals(listOf("Couldn't start playback"), s.posted)
+        assertNull(s.ui.message)
+        s.vm.onHidden()
+    }
+
+    // ---- opened by a share (MOB-011) ------------------------------------------------------------
+
+    private fun draft(
+        link: String = "https://soundcloud.com/forss/flickermood",
+        target: Target? = null,
+        message: String? = null,
+        exitOnClose: Boolean = false,
+    ) = SharedDraft(link, target, message, exitOnClose)
+
+    private val playingInBedroom = Route("r1", "news", Target.Room("bedroom"), RouteStatus.Active, false, false, true)
+
+    @Test
+    fun aSharedLinkIsInTheFieldWithNoSourceAndNoTarget() = runViewModelTest {
+        val s = live(shared = draft())
+        assertEquals("https://soundcloud.com/forss/flickermood", s.ui.linkText)
+        assertNull(s.ui.selectedSourceId)
+        assertNull(s.ui.selectedTarget)
+        assertNull(s.ui.message)
+        assertFalse(s.ui.linkMessageShown)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSharedBusyTargetIsSelectedAndSaysWhatWillStop() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom), snapshot = snapshot(routes = listOf(playingInBedroom)))
+        assertEquals(bedroom, s.ui.selectedTarget)
+        assertIs<ConsequenceLine.WillStop>(s.ui.consequence?.line)
+        assertEquals(PlayLabel.PlayLink("Bedroom"), s.ui.playLabel)
+        assertTrue(s.ui.playEnabled)
+        assertTrue(s.repo.calls.none { it.name == "playLink" })
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun playOnAScreenAShareOpenedCountsAsAUseOfTheTarget() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom))
+        assertEquals(emptyList(), s.publisher.used)
+        s.vm.onPlay(); runCurrent()
+        assertEquals(listOf(shareTargetId(hubKeyOf(address), ShareTargetKey(bedroom))), s.publisher.used)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun playOnAScreenOpenedInTheAppCountsAsNoUse() = runViewModelTest {
+        val s = live(initialTargetId = "bedroom")
+        s.vm.onLinkPasted("https://x.org/a.mp3")
+        s.vm.onPlay(); runCurrent()
+        assertTrue(s.repo.calls.any { it.name == "playLink" })
+        assertEquals(emptyList(), s.publisher.used)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSharedLinkThatAlreadyPlaysThereSaysWhatWillStopAsAPastedOneDoes() = runViewModelTest {
+        val link = "https://soundcloud.com/forss/flickermood"
+        val input = Source("shared", "Flickermood", link, SourceOrigin.Runtime, true, true, SourceKind.Link)
+        val base = snapshot(routes = listOf(playingInBedroom.copy(inputId = "shared")))
+        val s = live(shared = draft(target = bedroom), snapshot = base.copy(sources = base.sources + input))
+        assertIs<ConsequenceLine.WillStop>(s.ui.consequence?.line)
+        assertTrue(s.repo.calls.none { it.name == "playLink" })
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun choosingWhatAlreadyPlaysInTheSharedTargetOffersNoStart() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom), snapshot = snapshot(routes = listOf(playingInBedroom)))
+        s.vm.onSelectSource("news"); runCurrent()
+        assertIs<ConsequenceLine.AlreadyPlaying>(s.ui.consequence?.line)
+        assertFalse(s.ui.playEnabled)
+        assertTrue(s.repo.calls.none { it.name == "startSource" })
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSharedMessageShowsAsAStartFailureDoes() = runViewModelTest {
+        val s = live(shared = draft(target = bedroom, message = "Couldn't reach that link"))
+        assertEquals("Couldn't reach that link", s.ui.message)
+        assertTrue(s.ui.playEnabled)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSharedTextThatIsNoAddressSaysSo() = runViewModelTest {
+        val s = live(shared = draft(link = "plain words"))
+        assertEquals("plain words", s.ui.linkText)
+        assertTrue(s.ui.linkMessageShown)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun theSharedDraftSurvivesANewViewModelOnTheSameSavedState() = runViewModelTest {
+        val handle = SavedStateHandle()
+        val drafts = SharedDrafts(now = { 1L })
+        val id = drafts.put(draft(target = bedroom, message = "Couldn't reach that link", exitOnClose = true))
+        live(handle = handle, drafts = drafts, shareId = id).vm.onHidden()
+        // Process death: the drafts are gone, the saved state is not.
+        val fresh = SharedDrafts(now = { 100L })
+        val again = live(handle = handle, drafts = fresh, shareId = id)
+        assertEquals("https://soundcloud.com/forss/flickermood", again.ui.linkText)
+        assertEquals(bedroom, again.ui.selectedTarget)
+        assertEquals("Couldn't reach that link", again.ui.message)
+        assertTrue(fresh.exitsOnClose(id))
+        again.vm.onHidden()
+    }
+
+    @Test
+    fun theDraftIsTakenOnce() = runViewModelTest {
+        val drafts = SharedDrafts(now = { 1L })
+        val id = drafts.put(draft())
+        live(drafts = drafts, shareId = id).vm.onHidden()
+        assertNull(drafts.take(id))
+    }
+
+    @Test
+    fun theMessageDoesNotComeBackOnceTheUserChangedSomething() = runViewModelTest {
+        val changes: List<Pair<String, Setup.() -> Unit>> = listOf(
+            "link" to { vm.onLinkChange("https://youtu.be/other") },
+            "source" to { vm.onSelectSource("jazz") },
+            "target" to { vm.onSelectTarget(Target.Room("kitchen")) },
+            "play" to { vm.onPlay() },
+        )
+        for ((what, change) in changes) {
+            val handle = SavedStateHandle()
+            val first = live(handle = handle, shared = draft(target = bedroom, message = "Couldn't reach that link"))
+            first.repo.startDelayMs = 100
+            first.change()
+            runCurrent()
+            first.vm.onHidden()
+            val again = live(handle = handle, shareId = 1L)
+            assertNull(again.ui.message, what)
+            again.vm.onHidden()
+        }
+    }
+
+    @Test
+    fun leavingTheLinkAsItIsKeepsTheMessageForARestore() = runViewModelTest {
+        val handle = SavedStateHandle()
+        val first = live(handle = handle, shared = draft(target = bedroom, message = "Couldn't reach that link"))
+        first.vm.onLinkFocusLost()
+        first.vm.onHidden()
+        val again = live(handle = handle, shareId = 1L)
+        assertEquals("Couldn't reach that link", again.ui.message)
+        again.vm.onHidden()
+    }
+
+    @Test
+    fun closeOnAShareThatStartedTheAppLeavesTheApp() = runViewModelTest {
+        val s = live(shared = draft(exitOnClose = true))
+        s.vm.onClose()
+        assertEquals(StartExit.ExitApp, s.ui.exit)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun closeOnAShareIntoTheRunningAppJustCloses() = runViewModelTest {
+        val s = live(shared = draft(exitOnClose = false))
+        s.vm.onClose()
+        assertEquals(StartExit.Closed, s.ui.exit)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aStartFromAShareSaysItCameFromAShare() = runViewModelTest {
+        val shared = live(shared = draft(target = bedroom))
+        shared.repo.startDelayMs = 100
+        shared.vm.onPlay(); runCurrent()
+        assertEquals(StartOrigin.Share, shared.starter.pending.value?.origin)
+        shared.vm.onHidden()
+
+        val opened = live()
+        opened.pickJazzInBedroom()
+        opened.repo.startDelayMs = 100
+        opened.vm.onPlay(); runCurrent()
+        assertEquals(StartOrigin.StartPlayback, opened.starter.pending.value?.origin)
+        opened.vm.onHidden()
+    }
+
+    // ---- while another start is pending (MOB-011) -----------------------------------------------
+
+    private fun Setup.startElsewhere(what: StartWhat, target: Target, names: StartNames) {
+        starter.start(what, target, names, StartOrigin.StartPlayback, "other")
+    }
+
+    @Test
+    fun anotherPendingStartIsShownLockedWithWhatAndWhere() = runViewModelTest {
+        val s = live()
+        s.repo.startDelayMs = 100
+        s.startElsewhere(StartWhat.Link("https://youtu.be/abc"), bedroom, StartNames(null, "Bedroom"))
+        runCurrent()
+        assertEquals("Starting link in Bedroom…", s.ui.otherStart?.line)
+        assertEquals("https://youtu.be/abc", s.ui.shownLinkText)
+        assertEquals(bedroom, s.ui.shownTarget)
+        assertNull(s.ui.shownSourceId)
+        assertTrue(s.ui.locked)
+        assertFalse(s.ui.playEnabled)
+        assertEquals(PlayLabel.Starting, s.ui.playLabel)
+        assertNull(s.ui.consequence)
+        s.vm.onLinkChange("https://x.org/mine")
+        s.vm.onSelectSource("jazz")
+        s.vm.onSelectTarget(Target.Room("kitchen"))
+        assertEquals("", s.ui.linkText)
+        assertNull(s.ui.selectedSourceId)
+        assertNull(s.ui.selectedTarget)
+        advanceTimeBy(100); runCurrent()
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aPendingSourceStartNamesTheSource() = runViewModelTest {
+        val s = live()
+        s.repo.startDelayMs = 100
+        s.startElsewhere(StartWhat.Source("jazz"), bedroom, StartNames("Jazz24", "Bedroom"))
+        runCurrent()
+        assertEquals("Starting Jazz24 in Bedroom…", s.ui.otherStart?.line)
+        assertEquals("jazz", s.ui.shownSourceId)
+        advanceTimeBy(100); runCurrent()
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun theScreensOwnDraftComesBackUnlockedAndTheOtherOutcomeIsNotConsumed() = runViewModelTest {
+        val s = live()
+        s.vm.onSelectSource("news")
+        s.vm.onSelectTarget(Target.Room("kitchen"))
+        s.repo.startDelayMs = 100
+        s.repo.startResults += HubResult.Err(HubError.Rejected(422, null))
+        s.startElsewhere(StartWhat.Source("jazz"), bedroom, StartNames("Jazz24", "Bedroom"))
+        runCurrent()
+        assertEquals("jazz", s.ui.shownSourceId)
+        advanceTimeBy(100); runCurrent()
+        assertNull(s.ui.otherStart)
+        assertFalse(s.ui.locked)
+        assertEquals("news", s.ui.shownSourceId)
+        assertEquals(Target.Room("kitchen"), s.ui.shownTarget)
+        assertTrue(s.ui.playEnabled)
+        assertNull(s.ui.message)
+        assertEquals(StartAttempt.Failed("other", StartFailure.Other), s.starter.attempt.value)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aScreenOpenedWhileAStartIsPendingStillListsWhatTheHubHas() = runViewModelTest {
+        val s = live(visible = false)
+        s.repo.startDelayMs = 10_000
+        s.session.acquire(); runCurrent()
+        s.startElsewhere(StartWhat.Link("https://youtu.be/abc"), bedroom, StartNames(null, "Bedroom"))
+        runCurrent()
+        s.vm.onVisible()
+        s.refresh(snapshot(sources = listOf(source("fresh", "Fresh"))))
+        runCurrent()
+        assertEquals(listOf("fresh"), s.ui.content?.sources?.map { it.id })
+        advanceTimeBy(10_000); runCurrent()
+        s.vm.onHidden()
+        s.session.release()
+    }
+
+    @Test
+    fun theScreensOwnStartHasNoPendingLine() = runViewModelTest {
+        val s = live()
+        s.pickJazzInBedroom()
+        s.repo.startDelayMs = 100
+        s.vm.onPlay(); runCurrent()
+        assertNull(s.ui.otherStart)
+        assertTrue(s.ui.locked)
+        advanceTimeBy(100); runCurrent()
         s.vm.onHidden()
     }
 
