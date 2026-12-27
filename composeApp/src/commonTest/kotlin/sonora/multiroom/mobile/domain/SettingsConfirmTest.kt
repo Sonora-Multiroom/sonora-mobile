@@ -231,4 +231,24 @@ class SettingsConfirmTest {
             )
         }
     }
+
+    // ---- 012: kept sources ----------------------------------------------------------------------
+
+    private val kept = source("kept", "MANGORADIO", SourceOrigin.Kept, "radiobrowser://u1")
+
+    private fun withKept(vararg routes: Route) = base(routes.toList()).let { it.copy(sources = it.sources + kept) }
+
+    @Test
+    fun removingAKeptSourceThatNothingPlaysStillAsks() =
+        assertEquals(Confirmation.Remove("MANGORADIO", emptyList(), kept = true), removeConfirmation("kept", withKept()))
+
+    @Test
+    fun aPlayingKeptSourceNamesEachPlaceOnce() {
+        val s = withKept(
+            route("r1", "kept", Target.Room("bedroom")),
+            route("r2", "kept", Target.Group("g")),
+            route("r3", "kept", Target.Room("bedroom")),
+        )
+        assertEquals(Confirmation.Remove("MANGORADIO", listOf("Bedroom", "Downstairs"), kept = true), removeConfirmation("kept", s))
+    }
 }

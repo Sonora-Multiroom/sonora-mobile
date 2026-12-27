@@ -2,10 +2,10 @@ package sonora.multiroom.mobile.ui.settings
 
 import sonora.multiroom.mobile.domain.AddedAt
 import sonora.multiroom.mobile.domain.AddedLine
-import sonora.multiroom.mobile.domain.ConfiguredSourceRow
 import sonora.multiroom.mobile.domain.Confirmation
 import sonora.multiroom.mobile.domain.ExtensionBadge
 import sonora.multiroom.mobile.domain.ExtensionLine
+import sonora.multiroom.mobile.domain.HubSourceRow
 import sonora.multiroom.mobile.domain.RoomStatus
 import sonora.multiroom.mobile.domain.joinNames
 import sonora.multiroom.mobile.domain.kindLabel
@@ -69,13 +69,13 @@ fun groupPlayingText(sources: List<String>): String? =
     if (sources.isEmpty()) null else "Playing · " + sources.joinToString(" + ")
 
 /** "Playing in <where>" while a playback uses the source, otherwise its kind and detail. */
-fun configuredLine(row: ConfiguredSourceRow): String = when {
-    configuredLinePlaying(row) -> "Playing in ${joinNames(row.playingIn)}"
+fun hubSourceLine(row: HubSourceRow): String = when {
+    hubSourceLinePlaying(row) -> "Playing in ${joinNames(row.playingIn)}"
     else -> row.detail?.let { "${kindLabel(row.kind)} · $it" } ?: kindLabel(row.kind)
 }
 
 /** The line is the amber "Playing in" one, drawn as the rooms' status. */
-fun configuredLinePlaying(row: ConfiguredSourceRow): Boolean = row.playingIn.isNotEmpty()
+fun hubSourceLinePlaying(row: HubSourceRow): Boolean = row.playingIn.isNotEmpty()
 
 const val CONFIGURED_EMPTY = "No sources in the hub's configuration."
 
@@ -98,11 +98,19 @@ fun confirmBody(c: Confirmation): String = when (c) {
     is Confirmation.TurnOffSource ->
         "${c.source} is playing in ${joinNames(c.where)}. Turning it off stops playback there."
 
-    is Confirmation.Remove ->
-        "${c.source} is playing in ${joinNames(c.where)}. Removing it stops playback there."
+    is Confirmation.Remove -> when {
+        !c.kept -> "${c.source} is playing in ${joinNames(c.where)}. Removing it stops playback there."
+        c.where.isEmpty() -> "It will be removed for everyone who uses the hub."
+        else -> "${c.source} is playing in ${joinNames(c.where)}. Removing it stops playback there, " +
+            "and removes it for everyone who uses the hub."
+    }
 }
 
 fun confirmLabel(c: Confirmation): String = if (c is Confirmation.Remove) REMOVE_LABEL else "Turn off"
+
+/** "Keep playing" only when something plays; only a kept source asks while nothing does. */
+fun confirmCancelLabel(c: Confirmation): String =
+    if (c is Confirmation.Remove && c.where.isEmpty()) "Cancel" else "Keep playing"
 
 const val REMOVE_LABEL = "Remove"
 const val RUNTIME_EMPTY = "Nothing added. Links you play, and sources apps like DLNA add, show up here."

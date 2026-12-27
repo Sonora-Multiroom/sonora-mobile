@@ -50,7 +50,7 @@ interface HubRepository {
 
     suspend fun setSourceEnabled(sourceId: String, enabled: Boolean): HubResult<Unit>
 
-    /** Removes a runtime source. 404 stays Rejected(404) here; the caller treats it as removed. */
+    /** Removes a run-time or kept source. 404 stays Rejected(404) here; the caller treats it as removed. */
     suspend fun removeSource(sourceId: String): HubResult<Unit>
 
     /** The hub's extension inventory (captured at hub start-up; connection states change later). */

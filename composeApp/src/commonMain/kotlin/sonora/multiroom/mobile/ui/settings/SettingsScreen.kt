@@ -86,6 +86,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenShareTargets: () -> Unit,
                 title = confirmTitle(open.confirmation),
                 body = confirmBody(open.confirmation),
                 confirmLabel = confirmLabel(open.confirmation),
+                cancelLabel = confirmCancelLabel(open.confirmation),
                 onConfirm = viewModel::onConfirm,
                 onDismiss = viewModel::onConfirmCancel,
             )
@@ -170,6 +171,16 @@ fun SettingsContentView(
                             } else {
                                 SettingsCard(body.lists.configuredSources) { item ->
                                     ConfiguredSourceSettingRow(item, body.controlsEnabled) { onToggle(ItemKey(ItemKind.Source, item.row.id), item.row.name, it) }
+                                }
+                            }
+                            if (body.lists.keptSources.isNotEmpty()) {
+                                SectionHeading("Kept on the hub", Modifier.padding(top = 4.dp))
+                                SettingsCard(body.lists.keptSources) { item ->
+                                    KeptSourceSettingRow(
+                                        item, body.controlsEnabled,
+                                        onToggle = { onToggle(ItemKey(ItemKind.Source, item.row.id), item.row.name, it) },
+                                        onRemove = { onRemove(item.row.id, item.row.name) },
+                                    )
                                 }
                             }
                             SectionHeading("Added from apps", Modifier.padding(top = 4.dp))

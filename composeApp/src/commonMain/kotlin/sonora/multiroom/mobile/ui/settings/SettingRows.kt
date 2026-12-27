@@ -1,9 +1,10 @@
 package sonora.multiroom.mobile.ui.settings
 
-import sonora.multiroom.mobile.domain.ConfiguredSourceRow
 import sonora.multiroom.mobile.domain.ExtensionBadge
 import sonora.multiroom.mobile.domain.ExtensionRow
 import sonora.multiroom.mobile.domain.GroupRow
+import sonora.multiroom.mobile.domain.HubSourceRow
+import sonora.multiroom.mobile.domain.SourceKind
 import sonora.multiroom.mobile.domain.RoomRow
 import sonora.multiroom.mobile.domain.RoomStatus
 import sonora.multiroom.mobile.domain.RuntimeSourceRow
@@ -68,7 +69,8 @@ fun <T> SettingsCard(
 /**
  * The shared body of a switch row. The whole row toggles and is the switch for accessibility
  * (FR-023): its texts, name first, are read once as the switch's label with its on/off state,
- * announced as disabled when stale or in flight.
+ * announced as disabled when stale, in flight or being removed. A [trailing] control, left of the
+ * switch, is a button of its own.
  */
 @Composable
 private fun SwitchRow(
@@ -77,9 +79,10 @@ private fun SwitchRow(
     onToggle: (Boolean) -> Unit,
     minHeight: androidx.compose.ui.unit.Dp,
     tile: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
     lines: @Composable ColumnScope.() -> Unit,
 ) {
-    val enabled = controlsEnabled && !item.inFlight
+    val enabled = controlsEnabled && !item.inFlight && !item.removing
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -91,7 +94,10 @@ private fun SwitchRow(
     ) {
         tile()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp), content = lines)
-        SonoraSwitch(checked = item.shownEnabled)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            trailing?.invoke()
+            SonoraSwitch(checked = item.shownEnabled)
+        }
     }
 }
 
@@ -150,37 +156,65 @@ fun GroupSettingRow(item: Item<GroupRow>, controlsEnabled: Boolean, onToggle: (B
 }
 
 @Composable
-fun ConfiguredSourceSettingRow(item: Item<ConfiguredSourceRow>, controlsEnabled: Boolean, onToggle: (Boolean) -> Unit) {
+private fun SourceTile(kind: SourceKind) {
+    val style = SonoraTheme.colors.forKind(kind)
+    Box(
+        Modifier.size(38.dp).background(style.tile, RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(iconForKind(kind), contentDescription = null, tint = style.icon, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** The name and second line of a configured or kept source. */
+@Composable
+private fun HubSourceLines(item: Item<HubSourceRow>) {
     val colors = SonoraTheme.colors
     val type = SonoraTheme.type
     val row = item.row
-    val kind = colors.forKind(row.kind)
+    Text(
+        row.name,
+        style = type.body15.copy(fontWeight = FontWeight.SemiBold),
+        color = if (item.shownEnabled) colors.text else colors.textMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    val playing = !item.removing && hubSourceLinePlaying(row)
+    Text(
+        if (item.removing) REMOVING_LINE else hubSourceLine(row),
+        style = if (playing) type.body13 else type.label12,
+        color = if (playing) colors.accent else colors.textMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+fun ConfiguredSourceSettingRow(item: Item<HubSourceRow>, controlsEnabled: Boolean, onToggle: (Boolean) -> Unit) {
+    SwitchRow(item, controlsEnabled, onToggle, 60.dp, tile = { SourceTile(item.row.kind) }) { HubSourceLines(item) }
+}
+
+/** A source the hub keeps: a configured row with a trash button left of the switch. */
+@Composable
+fun KeptSourceSettingRow(item: Item<HubSourceRow>, controlsEnabled: Boolean, onToggle: (Boolean) -> Unit, onRemove: () -> Unit) {
     SwitchRow(
-        item, controlsEnabled, onToggle, 60.dp,
-        tile = {
-            Box(
-                Modifier.size(38.dp).background(kind.tile, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(iconForKind(row.kind), contentDescription = null, tint = kind.icon, modifier = Modifier.size(20.dp))
-            }
-        },
+        item, controlsEnabled, onToggle, 64.dp,
+        tile = { SourceTile(item.row.kind) },
+        // The row is already dimmed whenever the button is off.
+        trailing = { TrashButton(item.row.name, enabled = controlsEnabled && !item.removing, onRemove) },
+    ) { HubSourceLines(item) }
+}
+
+@Composable
+private fun TrashButton(name: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = removeLabel(name) },
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            row.name,
-            style = type.body15.copy(fontWeight = FontWeight.SemiBold),
-            color = if (item.shownEnabled) colors.text else colors.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val playing = configuredLinePlaying(row)
-        Text(
-            configuredLine(row),
-            style = if (playing) type.body13 else type.label12,
-            color = if (playing) colors.accent else colors.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Icon(SonoraIcons.Trash, contentDescription = null, tint = SonoraTheme.colors.textSoft, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -193,7 +227,6 @@ fun RuntimeSourceSettingRow(item: Item<RuntimeSourceRow>, controlsEnabled: Boole
     val colors = SonoraTheme.colors
     val type = SonoraTheme.type
     val row = item.row
-    val kind = colors.forKind(row.kind)
     val canRemove = controlsEnabled && !item.removing
     Row(
         modifier = Modifier
@@ -203,12 +236,7 @@ fun RuntimeSourceSettingRow(item: Item<RuntimeSourceRow>, controlsEnabled: Boole
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(38.dp).background(kind.tile, RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(iconForKind(row.kind), contentDescription = null, tint = kind.icon, modifier = Modifier.size(20.dp))
-        }
+        SourceTile(row.kind)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 row.name,
@@ -220,16 +248,7 @@ fun RuntimeSourceSettingRow(item: Item<RuntimeSourceRow>, controlsEnabled: Boole
             val line = if (item.removing) REMOVING_LINE else addedLineText(row.added)
             if (line != null) Text(line, style = type.label12, color = colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .alpha(if (canRemove) 1f else 0.5f)
-                .clickable(enabled = canRemove, role = Role.Button, onClick = onRemove)
-                .semantics { contentDescription = removeLabel(row.name) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(SonoraIcons.Trash, contentDescription = null, tint = colors.textSoft, modifier = Modifier.size(20.dp))
-        }
+        TrashButton(row.name, canRemove, onRemove, Modifier.alpha(if (canRemove) 1f else 0.5f))
     }
 }
 

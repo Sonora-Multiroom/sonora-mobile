@@ -221,4 +221,30 @@ class KtorHubRepositorySettingsTest {
         val down = KtorHubRepository(HubAddress("http://hub:8080"), createHubHttpClient(MockEngine { throw kotlinx.io.IOException("down") }))
         assertEquals(HubResult.Err(HubError.Unreachable), down.extensions())
     }
+
+    // ---- 012: the requests that write the hub's store wait 6 s ------------------------------------
+
+    private fun slow(millis: Long) = KtorHubRepository(
+        HubAddress("http://hub:8080"),
+        createHubHttpClient(
+            MockEngine {
+                kotlinx.coroutines.delay(millis)
+                respond("{}", HttpStatusCode.OK, json)
+            },
+        ),
+    )
+
+    @Test
+    fun aStoreWriteMayTakeUpToSixSeconds() = runTest {
+        assertEquals(HubResult.Ok(Unit), slow(5_500).setSourceEnabled("x", false))
+        assertEquals(HubResult.Ok(Unit), slow(5_500).removeSource("x"))
+        assertEquals(HubResult.Err(HubError.Unreachable), slow(6_500).setSourceEnabled("x", false))
+        assertEquals(HubResult.Err(HubError.Unreachable), slow(6_500).removeSource("x"))
+    }
+
+    @Test
+    fun theOtherSwitchesStillGiveUpAfterThreeSeconds() = runTest {
+        assertEquals(HubResult.Err(HubError.Unreachable), slow(3_500).setRoomEnabled("x", false))
+        assertEquals(HubResult.Err(HubError.Unreachable), slow(3_500).snapshot())
+    }
 }

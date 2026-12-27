@@ -745,4 +745,67 @@ class SettingsViewModelTest {
         assertTrue(s.state.extensions == null || s.state.extensions == ExtensionsContent.Empty)
         s.vm.onHidden()
     }
+
+    // ---- 012: kept sources ----------------------------------------------------------------------
+
+    private val kept = source("kept", "MANGORADIO", sonora.multiroom.mobile.domain.SourceOrigin.Kept, "radiobrowser://u1")
+    private val keptKey = ItemKey(ItemKind.Source, "kept")
+
+    private fun withKept(routes: List<sonora.multiroom.mobile.domain.Route> = emptyList()) =
+        hubSnapshot(routes = routes, sources = listOf(radio, kept))
+
+    @Test
+    fun keptRowsCarryTheSwitchAndTheRemoval() = runViewModelTest {
+        val s = live(withKept())
+        assertEquals(listOf("radio"), s.lists().configuredSources.map { it.row.id })
+        s.repo.actionDelayMs = 100
+        s.vm.onToggle(keptKey, "MANGORADIO", false); runCurrent()
+        s.lists().keptSources.single().let {
+            assertFalse(it.shownEnabled)
+            assertTrue(it.inFlight)
+        }
+        advanceTimeBy(3000); runCurrent()
+        s.vm.onRemove("kept", "MANGORADIO"); runCurrent()
+        s.vm.onConfirm(); runCurrent()
+        assertTrue(s.lists().keptSources.single().removing)
+        advanceTimeBy(101); runCurrent()
+        assertTrue(s.lists().keptSources.isEmpty())
+    }
+
+    @Test
+    fun removingAnIdleKeptSourceAsksFirst() = runViewModelTest {
+        val s = live(withKept())
+        s.vm.onRemove("kept", "MANGORADIO"); runCurrent()
+        assertEquals(Confirmation.Remove("MANGORADIO", emptyList(), kept = true), s.state.confirm?.confirmation)
+        assertTrue(s.repo.calls.none { it.name == "removeSource" })
+        s.vm.onConfirm(); runCurrent()
+        assertEquals(listOf(listOf<Any>("kept")), s.repo.calls.filter { it.name == "removeSource" }.map { it.args })
+    }
+
+    @Test
+    fun turningOffAPlayingKeptSourceAsks() = runViewModelTest {
+        val s = live(withKept(listOf(route("r", "kept", Target.Room("office")))))
+        s.vm.onToggle(keptKey, "MANGORADIO", false); runCurrent()
+        assertEquals(Confirmation.TurnOffSource("MANGORADIO", listOf("Office")), s.state.confirm?.confirmation)
+    }
+
+    @Test
+    fun anOpenRemovalQuestionFollowsThePlayback() = runViewModelTest {
+        val s = live(withKept(listOf(route("r", "kept", Target.Room("office")))))
+        s.vm.onRemove("kept", "MANGORADIO"); runCurrent()
+        assertEquals(Confirmation.Remove("MANGORADIO", listOf("Office"), kept = true), s.state.confirm?.confirmation)
+        s.repo.snapshotResult = { HubResult.Ok(withKept()) }
+        advanceTimeBy(2500); runCurrent()
+        assertEquals(Confirmation.Remove("MANGORADIO", emptyList(), kept = true), s.state.confirm?.confirmation)
+    }
+
+    @Test
+    fun aSourceKeptByAnotherClientMovesToTheKeptList() = runViewModelTest {
+        val s = live(withKept().copy(sources = listOf(radio, kept.copy(origin = sonora.multiroom.mobile.domain.SourceOrigin.Runtime))))
+        assertEquals(listOf("kept"), s.lists().runtimeSources.map { it.row.id })
+        s.repo.snapshotResult = { HubResult.Ok(withKept()) }
+        advanceTimeBy(2500); runCurrent()
+        assertTrue(s.lists().runtimeSources.isEmpty())
+        assertEquals(listOf("kept"), s.lists().keptSources.map { it.row.id })
+    }
 }
