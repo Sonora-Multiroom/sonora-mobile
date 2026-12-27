@@ -47,6 +47,8 @@ fun AppNavigation(graph: AppGraph, backStack: AppBackStack, onExit: () -> Unit) 
                 // report to Rooms, not to the closing screen (research R9).
                 val closing = backStack.top as? Destination.StartPlayback
                 closing?.let(graph.starter::detach)
+                // A keep that fails from now on is said on Rooms, not on the closing screen.
+                (backStack.top as? Destination.NowPlaying)?.let(graph.stationKeeper::detach)
                 // Back from a share that started the app returns to the app the link came from.
                 if (closing?.shareId?.let(graph.sharedDrafts::exitsOnClose) == true) onExit()
                 else if (!backStack.pop()) onExit()
@@ -86,8 +88,11 @@ fun AppNavigation(graph: AppGraph, backStack: AppBackStack, onExit: () -> Unit) 
                 entry<Destination.NowPlaying> { key ->
                     NowPlayingScreen(
                         // One view model per entry (the decorators above), with its own saved state.
-                        viewModel = viewModel { graph.nowPlayingViewModel(key.routeId, createSavedStateHandle(), key.startedAfterSeq, key.targetName) },
-                        onBack = { backStack.pop() },
+                        viewModel = viewModel { graph.nowPlayingViewModel(key, createSavedStateHandle()) },
+                        onBack = {
+                            graph.stationKeeper.detach(key)
+                            backStack.pop()
+                        },
                         onExit = { backStack.pop() },
                         onChangeSource = { target, name -> backStack.push(Destination.StartPlayback(null, target, name)) },
                     )

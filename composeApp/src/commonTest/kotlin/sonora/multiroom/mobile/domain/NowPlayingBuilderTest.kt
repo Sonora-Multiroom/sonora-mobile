@@ -351,4 +351,19 @@ class NowPlayingBuilderTest {
         assertFalse(p.pauseVisible)
         assertEquals(CardStatus.Playing, p.status)
     }
+
+    // ---- 012: keeping -----------------------------------------------------------------------------
+
+    @Test
+    fun theContentNamesTheSourceAndWhetherItCanBeKept() {
+        val run = source("run", "radiobrowser://u1", origin = SourceOrigin.Runtime).copy(canBeKept = true)
+        val keptOne = source("k", "radiobrowser://u2", origin = SourceOrigin.Kept)
+        fun of(input: String) =
+            playback(snapshot(routes = listOf(route("r1", input, Target.Room("living"))), sources = listOf(run, keptOne, radio)))
+        assertEquals("run", of("run").sourceId)
+        assertEquals(KeepState.Offer, of("run").keep)
+        assertEquals(KeepState.Kept, of("k").keep)
+        assertEquals(KeepState.None, of("radio").keep)
+        assertEquals(KeepState.None, of("gone").keep)
+    }
 }

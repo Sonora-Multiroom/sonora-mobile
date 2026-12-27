@@ -60,6 +60,7 @@ import kotlinx.coroutines.awaitCancellation
 class NowPlayingActions(
     val onBack: () -> Unit = {},
     val onStop: () -> Unit = {},
+    val onKeep: () -> Unit = {},
     val onPauseResume: () -> Unit = {},
     val onMuteToggle: () -> Unit = {},
     val onVolumeDragStart: (String) -> Unit = {},
@@ -120,6 +121,7 @@ fun NowPlayingScreen(
             actions = NowPlayingActions(
                 onBack = onBack,
                 onStop = viewModel::onStop,
+                onKeep = viewModel::onKeep,
                 onPauseResume = viewModel::onPauseResume,
                 onMuteToggle = viewModel::onMuteToggle,
                 onVolumeDragStart = viewModel::onVolumeDragStart,
@@ -216,7 +218,18 @@ private fun PlaybackView(content: NowPlayingContent.Playback, state: NowPlayingU
     val primary = if (state.stale) colors.textMuted else colors.text
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        KindPanel(content.kind, content.live, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp))
+        // The chip lies over the panel, not inside it: the panel silences everything it holds.
+        Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+            KindPanel(content.kind, content.live)
+            keepChipState(content.keep, state.keeping)?.let { chip ->
+                KeepChip(
+                    chip,
+                    enabled = state.controlsEnabled,
+                    onKeep = actions.onKeep,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 6.dp),
+                )
+            }
+        }
 
         Column(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),

@@ -13,7 +13,7 @@ class NowPlayingTextTest {
         routeId = "r1", sourceName = "Radio", kind = SourceKind.Stream, kindLabel = "Stream", addressDetail = detail,
         status = CardStatus.Playing, live = true, target = TargetLine(Target.Room("a"), "A", emptyList(), false),
         pauseVisible = false, pauseEnabled = true, paused = false, moveVisible = true, volume = null,
-        changeSourceVisible = true,
+        changeSourceVisible = true, sourceId = "radio", keep = sonora.multiroom.mobile.domain.KeepState.None,
     )
 
     private fun layout(pause: Boolean, change: Boolean, move: Boolean) =

@@ -262,4 +262,34 @@ class RadioTest {
         val verdict = judgeRecent(pending(), playing(input = "radiobrowser://U1#djfm"), now)
         assertTrue(verdict is RecentVerdict.Wait)
     }
+
+    // ---- 012: a station started from a source list ----------------------------------------------
+
+    @Test
+    fun aStationSourceGivesAStationWithoutLabelOrDetails() {
+        val source = source("s", "DJ FM", uri = "radiobrowser://ABC#djfm")
+        assertEquals(Station("abc", "radiobrowser://abc", "DJ FM", null, null, null), stationOf(source))
+        assertNull(stationOf(source("h", "Stream", uri = "http://x")))
+    }
+
+    @Test
+    fun aStationWithoutDetailsOnlyMovesTheKnownEntryToTheTop() {
+        val full = station("b", name = "Full name", country = "DE", codec = "MP3", bitrate = 128)
+        val list = listOf(station("a"), full)
+        assertEquals(listOf(full, station("a")), addRecent(list, station("b", name = "Source name")))
+        val new = station("z", name = "New")
+        assertEquals(listOf(new) + list, addRecent(list, new))
+    }
+
+    @Test
+    fun aStationWithoutDetailsKeepsTheLimit() {
+        val list = (1..10).map { station("s$it") }
+        assertEquals(RECENT_LIMIT, addRecent(list, station("new")).size)
+    }
+
+    @Test
+    fun aStationWithDetailsStillReplacesTheEntry() {
+        val fresh = station("a", name = "Renamed", codec = "AAC")
+        assertEquals(listOf(fresh), addRecent(listOf(station("a", country = "DE")), fresh))
+    }
 }

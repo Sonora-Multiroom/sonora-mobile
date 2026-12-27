@@ -3,6 +3,7 @@ package sonora.multiroom.mobile.ui.nowplaying
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.RefusalReason
+import sonora.multiroom.mobile.domain.KeepState
 import sonora.multiroom.mobile.domain.MoveDestinations
 import sonora.multiroom.mobile.domain.NowPlayingBuilder
 import sonora.multiroom.mobile.domain.NowPlayingContent
@@ -10,6 +11,8 @@ import sonora.multiroom.mobile.domain.PillModel
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.ui.UserAction
 import sonora.multiroom.mobile.ui.actionErrorMessage
+import sonora.multiroom.mobile.ui.keepFailureMessage
+import sonora.multiroom.mobile.ui.session.StationKeeper
 import sonora.multiroom.mobile.ui.session.AppMessages
 import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
@@ -36,6 +39,9 @@ class NowPlayingViewModel(
     private val savedState: SavedStateHandle,
     private val session: HubSession,
     private val messages: AppMessages,
+    private val keeper: StationKeeper,
+    /** This screen's token with [keeper]: its destination key. */
+    private val owner: Any,
     startedAfterSeq: Long? = null,
     targetName: String? = null,
 ) : ViewModel() {
@@ -80,7 +86,13 @@ class NowPlayingViewModel(
         if (savedState.get<String>(FOLLOWED_KEY) == null) followedRouteId = routeId
         viewModelScope.launch { volume.pending.collect { p -> _state.update { it.copy(pending = p) } } }
         viewModelScope.launch { session.state.collect(::onSession) }
+        viewModelScope.launch {
+            keeper.keeping.collect { ids -> _state.update { it.copy(keeping = it.content?.sourceId in ids) } }
+        }
+        viewModelScope.launch { keeper.failures.collect { takeKeepFailure() } }
     }
+
+    override fun onCleared() = keeper.detach(owner)
 
     // ---- Session -------------------------------------------------------------------------------
 
@@ -113,7 +125,7 @@ class NowPlayingViewModel(
                 val selected = sheet.selected?.takeIf { t -> rebuilt.rooms.plus(rebuilt.groups).any { it.target == t && it.selectable } }
                 MoveSheetState(rebuilt, selected)
             }
-            current.copy(content = content, sheet = sheet)
+            current.copy(content = content, sheet = sheet, keeping = content.sourceId in keeper.keeping.value)
         }
     }
 
@@ -131,6 +143,7 @@ class NowPlayingViewModel(
     private fun end(targetName: String?) {
         if (finished) return
         finished = true
+        keeper.detach(owner)
         messages.post(if (targetName != null) "Playback on $targetName ended" else "Playback ended")
         _state.update { it.copy(exit = Exit.Ended(targetName), sheet = null) }
     }
@@ -151,6 +164,7 @@ class NowPlayingViewModel(
         // lists while it was already connected: nothing else may be coming, so a read decides.
         if (shownBefore || listedAsGone()) session.requestRefresh()
         shownBefore = true
+        takeKeepFailure()
     }
 
     /** False while a fence is still open: whoever set it has already asked for the read. */
@@ -213,6 +227,7 @@ class NowPlayingViewModel(
             when {
                 result is HubResult.Ok -> {
                     finished = true
+                    keeper.detach(owner)
                     _state.update { it.copy(exit = Exit.Stopped) }
                 }
                 // Already gone: it ended elsewhere, so the usual notice rather than an error.
@@ -239,6 +254,25 @@ class NowPlayingViewModel(
             }
             session.requestRefresh()
         }
+    }
+
+    // ---- Keep station --------------------------------------------------------------------------
+
+    /** The playback is not touched; "Kept" comes from the hub's state, never from this tap. */
+    fun onKeep() {
+        val content = liveContent() ?: return
+        if (content.keep != KeepState.Offer) return
+        val snapshot = (session.state.value as? SessionState.Connected)?.snapshot ?: return
+        val source = snapshot.sources.firstOrNull { it.id == content.sourceId } ?: return
+        keeper.keep(source, owner)
+    }
+
+    /** Taken only while on screen: one left untaken still reaches Rooms if this screen goes. */
+    private fun takeKeepFailure() {
+        if (!visible) return
+        val failure = keeper.failures.value[owner] ?: return
+        keeper.consume(owner)
+        _state.update { it.copy(message = keepFailureMessage(failure)) }
     }
 
     // ---- Volume and mute -----------------------------------------------------------------------

@@ -335,3 +335,27 @@ fun radioFailure(error: HubError): RadioFailure = when {
         RadioFailure.Gone
     else -> RadioFailure.Catalogue
 }
+
+/** Why keeping a station failed (MOB-012). */
+sealed interface KeepFailure {
+    data object NoRoom : KeepFailure
+    data class CouldNotKeep(val name: String) : KeepFailure
+}
+
+fun keepFailure(error: HubError, name: String): KeepFailure =
+    if (error is HubError.Rejected && error.reason == RefusalReason.INPUT_STORE_FULL) KeepFailure.NoRoom
+    else KeepFailure.CouldNotKeep(name)
+
+private const val NO_ROOM_TO_KEEP = "The hub has no room for more kept sources. Remove one in Settings."
+
+/** On the Now Playing that asked, where "this station" is clear. */
+fun keepFailureMessage(failure: KeepFailure): String = when (failure) {
+    KeepFailure.NoRoom -> NO_ROOM_TO_KEEP
+    is KeepFailure.CouldNotKeep -> "Couldn't keep this station"
+}
+
+/** Once that screen is gone, so the station is named. */
+fun keepFailureElsewhereMessage(failure: KeepFailure): String = when (failure) {
+    KeepFailure.NoRoom -> NO_ROOM_TO_KEEP
+    is KeepFailure.CouldNotKeep -> "Couldn't keep ${failure.name}"
+}

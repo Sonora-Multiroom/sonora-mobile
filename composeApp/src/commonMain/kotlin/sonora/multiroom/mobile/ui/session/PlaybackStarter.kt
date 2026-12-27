@@ -8,6 +8,8 @@ import sonora.multiroom.mobile.domain.Route
 import sonora.multiroom.mobile.domain.StartNames
 import sonora.multiroom.mobile.domain.StartOrigin
 import sonora.multiroom.mobile.domain.StartWhat
+import sonora.multiroom.mobile.domain.Station
+import sonora.multiroom.mobile.domain.stationOf
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.domain.startedRoute
 import sonora.multiroom.mobile.ui.StartFailure
@@ -82,6 +84,8 @@ class PlaybackStarter(
         val repo: HubRepository,
         /** The audio cannot have begun before the request left; a recovered start keeps this time. */
         val sentAt: Long,
+        /** The station being started, also one a listed source carries; it may become "recent". */
+        val station: Station?,
     ) {
         /** Its screen closed: the outcome goes to Rooms through [AppMessages]. */
         var detached = false
@@ -139,7 +143,14 @@ class PlaybackStarter(
         if (_pending.value != null) return null
         val repo = session.repository ?: return null
         val address = (session.state.value as? SessionState.Connected)?.address ?: return null
-        val sent = Flight(what, target, names, address, repo, sentAt = now())
+        // Looked up now: the source may be gone by the time the hub answers.
+        val station = when (what) {
+            is StartWhat.Station -> what.station
+            is StartWhat.Source -> (session.state.value as? SessionState.Connected)?.snapshot
+                ?.sources?.firstOrNull { it.id == what.id }?.let(::stationOf)
+            is StartWhat.Link -> null
+        }
+        val sent = Flight(what, target, names, address, repo, sentAt = now(), station = station)
         flight = sent
         _pending.value = PendingStart(what, target, names, origin, address, owner)
         return sent
@@ -197,8 +208,7 @@ class PlaybackStarter(
         val seq = session.startedSeq
         _pending.value = _pending.value?.copy(routeId = route.id, answeredAfterSeq = seq)
         session.requestRefresh()
-        // Only a station chosen on the radio screen counts; one picked from the sources never does.
-        if (sent.what is StartWhat.Station) tracker?.track(sent.what.station, route, sent.sentAt, seq)
+        sent.station?.let { tracker?.track(it, route, sent.sentAt, seq) }
         // The stream may have reported the playback before the answer arrived.
         onSession(session.state.value)
         return StartOutcome.Started(route, seq)

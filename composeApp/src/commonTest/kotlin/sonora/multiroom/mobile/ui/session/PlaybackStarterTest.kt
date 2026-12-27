@@ -525,9 +525,6 @@ class PlaybackStarterTest {
         s.repo.startResults += HubResult.Ok(route("r2", input = "link-1"))
         t.starter.begin(StartWhat.Link(link), bedroom, linkNames); runCurrent()
         t.starter.consume(screen)
-        // A station that is a configured source of the hub, started as such.
-        s.repo.startResults += HubResult.Ok(route("r3", input = "station-source"))
-        t.starter.begin(StartWhat.Source("station-source"), bedroom, StartNames("MANGORADIO", "Bedroom")); runCurrent()
         assertEquals(emptyList(), t.tracker.pending.value)
     }
 
@@ -739,5 +736,67 @@ class PlaybackStarterTest {
         val state = s.session.state.value as SessionState.Connected
         assertEquals(listOf("r9"), state.snapshot?.routes?.map { it.id })
         s.session.release()
+    }
+
+    // ---- 012: a station started from the source list -----------------------------------------------
+
+    private fun listed(origin: SourceOrigin, uri: String = "radiobrowser://U1#djfm") =
+        Source("fav", "MANGO", uri, origin, false, true, SourceKind.Radio)
+
+    private val asStation = Station("u1", "radiobrowser://u1", "MANGO", null, null, null)
+
+    @Test
+    fun aListedStationSourceIsTrackedWithoutItsLabel() = runTest {
+        for (origin in listOf(SourceOrigin.Configured, SourceOrigin.Kept)) {
+            val s = setup(snapshot(sources = listOf(listed(origin))))
+            val t = tracked(s)
+            s.repo.startDelayMs = 100
+            // No later read, or the tracker would judge the entry against a hub without the route.
+            s.repo.snapshotDelayMs = 60_000
+            s.repo.startResults += HubResult.Ok(route("r3", input = "fav"))
+            val sentAt = 5_000L + currentTime
+            t.starter.begin(StartWhat.Source("fav"), bedroom, names); runCurrent()
+            advanceTimeBy(100); runCurrent()
+            val p = t.tracker.pending.value.single()
+            assertEquals(Triple("r3", asStation, sentAt), Triple(p.routeId, p.station, p.trackedAt), origin.name)
+        }
+    }
+
+    @Test
+    fun aListedStationGoneBeforeTheAnswerIsStillTracked() = runTest {
+        val s = setup(snapshot(sources = listOf(listed(SourceOrigin.Kept))))
+        val t = tracked(s)
+        s.repo.startDelayMs = 100
+        s.repo.startResults += HubResult.Ok(route("r3", input = "fav"))
+        t.starter.begin(StartWhat.Source("fav"), bedroom, names); runCurrent()
+        s.repo.snapshotResult = { HubResult.Ok(snapshot(sources = emptyList())) }
+        s.session.requestRefresh(); runCurrent()
+        s.repo.snapshotDelayMs = 60_000
+        advanceTimeBy(100); runCurrent()
+        assertEquals(asStation, t.tracker.pending.value.singleOrNull()?.station)
+    }
+
+    @Test
+    fun aRecoveredListedStationStartIsTracked() = runTest {
+        val s = setup(snapshot(sources = listOf(listed(SourceOrigin.Kept))))
+        val t = tracked(s)
+        s.repo.startResults += HubResult.Err(HubError.Unreachable)
+        s.repo.snapshotResult = {
+            HubResult.Ok(snapshot(sources = listOf(listed(SourceOrigin.Kept)), routes = listOf(route("r5", input = "fav"))))
+        }
+        t.starter.begin(StartWhat.Source("fav"), bedroom, names); runCurrent()
+        assertEquals("r5", t.tracker.pending.value.singleOrNull()?.routeId)
+    }
+
+    @Test
+    fun aFailedListedStationStartAndAnotherKindOfSourceTrackNothing() = runTest {
+        val s = setup(snapshot(sources = listOf(listed(SourceOrigin.Kept), jazz())))
+        val t = tracked(s)
+        s.repo.startResults += HubResult.Err(HubError.Rejected(502, null))
+        t.starter.begin(StartWhat.Source("fav"), bedroom, names); runCurrent()
+        t.starter.consume(screen)
+        s.repo.startResults += HubResult.Ok(route("r1"))
+        t.starter.begin(StartWhat.Source("jazz"), bedroom, names); runCurrent()
+        assertEquals(emptyList(), t.tracker.pending.value)
     }
 }

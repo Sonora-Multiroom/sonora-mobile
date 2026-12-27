@@ -16,6 +16,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Contract tests 1–8 of specs/004-settings-sources/contracts/hub-repository.md. */
@@ -246,5 +247,40 @@ class KtorHubRepositorySettingsTest {
     fun theOtherSwitchesStillGiveUpAfterThreeSeconds() = runTest {
         assertEquals(HubResult.Err(HubError.Unreachable), slow(3_500).setRoomEnabled("x", false))
         assertEquals(HubResult.Err(HubError.Unreachable), slow(3_500).snapshot())
+    }
+
+    // ---- 012: keepSource ------------------------------------------------------------------------
+
+    @Test
+    fun keepSourcePutsWithoutABody() = runTest {
+        val (repo, log) = repository(body = """{"inputId":"x","origin":"STORED","playable":true}""")
+        assertEquals(HubResult.Ok(Unit), repo.keepSource("x"))
+        val r = log.single()
+        assertEquals(HttpMethod.Put, r.method)
+        assertEquals("/api/v2/inputs/x/persistent", r.path)
+        assertEquals("", r.body)
+    }
+
+    @Test
+    fun aFullStoreKeepsItsReason() = runTest {
+        val full = """{"type":"urn:multiroom:error:conflict","status":409,"reason":"INPUT_STORE_FULL"}"""
+        val (repo, _) = repository(status = HttpStatusCode.Conflict, body = full, headers = problem)
+        val error = assertIs<HubResult.Err>(repo.keepSource("x")).error
+        assertEquals(RefusalReason.INPUT_STORE_FULL, assertIs<HubError.Rejected>(error).reason)
+    }
+
+    @Test
+    fun otherRefusalsOfKeepingAreRejected() = runTest {
+        for (status in listOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.InternalServerError)) {
+            val (repo, _) = repository(status = status, body = "{}", headers = problem)
+            val error = assertIs<HubResult.Err>(repo.keepSource("x")).error
+            assertEquals(status.value, assertIs<HubError.Rejected>(error).status)
+        }
+    }
+
+    @Test
+    fun keepingMayTakeUpToSixSeconds() = runTest {
+        assertEquals(HubResult.Ok(Unit), slow(5_500).keepSource("x"))
+        assertEquals(HubResult.Err(HubError.Unreachable), slow(6_500).keepSource("x"))
     }
 }

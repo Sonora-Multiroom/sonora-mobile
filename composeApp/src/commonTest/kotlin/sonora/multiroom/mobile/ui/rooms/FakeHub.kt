@@ -121,6 +121,7 @@ class FakeRepository(private val time: () -> Long) : HubRepository {
     override suspend fun setGroupEnabled(groupId: String, enabled: Boolean) = action("setGroupEnabled", groupId, enabled)
     override suspend fun setSourceEnabled(sourceId: String, enabled: Boolean) = action("setSourceEnabled", sourceId, enabled)
     override suspend fun removeSource(sourceId: String) = action("removeSource", sourceId)
+    override suspend fun keepSource(sourceId: String) = action("keepSource", sourceId)
 
     /** What the extensions call answers, after [extensionsDelayMs]. */
     var extensionsResult: () -> HubResult<sonora.multiroom.mobile.domain.ExtensionInventory> =

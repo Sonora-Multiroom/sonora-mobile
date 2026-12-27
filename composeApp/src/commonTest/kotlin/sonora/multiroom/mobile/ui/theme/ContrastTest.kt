@@ -1,6 +1,7 @@
 package sonora.multiroom.mobile.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -206,5 +207,15 @@ class ContrastTest {
         assertText("textSoft on surfaceSunken", c.textSoft, c.surfaceSunken)
         assertText("stale text on surfaceSunken", c.textMuted, c.surfaceSunken)
         assertGraphic("link icon colour on surfaceSunken", c.kindLink.icon, c.surfaceSunken)
+    }
+
+    // ---- The keep chip on the art panel (MOB-012) -------------------------------------------------
+
+    @Test
+    fun keepChipPairs() {
+        val chip = c.badgeScrim.compositeOver(c.streamPanel)
+        assertText("warningText on the chip", c.warningText, chip)
+        assertText("positive on the chip", c.positive, chip)
+        assertGraphic("chip outline", c.accent, chip)
     }
 }

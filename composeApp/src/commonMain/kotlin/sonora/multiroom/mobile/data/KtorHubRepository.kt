@@ -86,7 +86,7 @@ class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository
         },
     )
 
-    // Turning a kept source on or off and removing it write the hub's store (HUB-041), so these wait
+    // Keeping a source, turning a kept one on or off and removing it write the hub's store (HUB-041), so these wait
     // longer than the hub's own 5 s bound on a write. Reading the sources stays on [inputs].
     private val storedInputs = InputsApi(
         address.baseUrl,
@@ -253,6 +253,9 @@ class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository
 
     override suspend fun removeSource(sourceId: String): HubResult<Unit> =
         hubCallUnit { storedInputs.deleteInput(sourceId) }
+
+    override suspend fun keepSource(sourceId: String): HubResult<Unit> =
+        hubCallUnit { storedInputs.persistInput(sourceId) }
 
     override suspend fun extensions(): HubResult<ExtensionInventory> =
         when (val result = hubCall { extensions.listExtensions() }) {
