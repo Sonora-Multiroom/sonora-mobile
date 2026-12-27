@@ -99,6 +99,7 @@ composeApp/src/commonMain/kotlin/sonora/multiroom/mobile/
 ├── ui/nowplaying/KeepChip.kt             # new; NowPlayingScreen, UiState, ViewModel
 ├── ui/settings/…                         # kept section, trailing slot, cancel label
 ├── ui/startplayback/…                    # unplayable row, reason above Play
+├── ui/nav/AppNavigation.kt               # detach the keeper on Back
 ├── ui/theme/Icons.kt                     # + Bookmark
 └── AppGraph.kt                           # wiring
 composeApp/src/commonTest/…               # tests; FakeRepository and HubSessionTest's fake
@@ -122,8 +123,10 @@ screen in `ui/session/`. No new screen package.
   on the 3 s one.
 - `PlaybackStarter.send` reads the source from the session's snapshot and keeps the `Station` in its
   `Flight`. The comment "one picked from the sources never does" in `succeed` goes.
-- `NowPlayingViewModel` gets the keeper and an owner token, takes failures only while visible, and detaches
-  in `onCleared`. Several entries can exist at once, so the token is per view model.
+- `NowPlayingViewModel` gets the keeper; its owner token is the entry's destination key, as for Start
+  Playback. The detach on Back must be synchronous, in `AppNavigation`'s `onBack`: Navigation 3 clears a
+  view model only after the exit animation, and a failure answered meanwhile would show on the vanishing
+  screen. The view model also detaches when the screen is over (stopped or ended) and in `onCleared`.
 - `KindPanel` clears the semantics below it: put the chip beside it in a wrapping box, not inside.
 - `StartPlaybackViewModel`: `onSelectSource` refuses an unplayable source, and `derive` decides Play and the
   reason. `rebuild` must not drop the selection because of it. While another start is pending the reason is
