@@ -361,4 +361,12 @@ class StartPlaybackBuilderTest {
         val options = StartPlaybackBuilder.build(snapshot(sources = sources)).sources
         assertEquals(listOf("jazz"), hideListedStations(options, rows, null).map { it.id })
     }
+
+    @Test
+    fun anUnplayableSourceKeepsItsPlaceAndSaysWhy() {
+        val sources = listOf(source("b", "Bravo", uri = "radiobrowser://u9").copy(playable = false), source("c", "Charlie"), source("a", "Alpha"))
+        val options = StartPlaybackBuilder.build(snapshot(sources = sources)).sources
+        assertEquals(listOf("a", "b", "c"), options.map { it.id })
+        assertEquals(listOf(null, CannotPlay.RadioNotRunning, null), options.map { it.cannotPlay })
+    }
 }

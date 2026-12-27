@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui.startplayback
 
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.domain.Consequence
 import sonora.multiroom.mobile.domain.FixedTargetCard
 import sonora.multiroom.mobile.domain.HubAddress
@@ -69,6 +70,8 @@ data class StartPlaybackUiState(
     val changeSource: Boolean = false,
     /** Change source only; null until the first snapshot. */
     val fixed: FixedTargetCard? = null,
+    /** Why the selected source cannot play; Play is then off. */
+    val cannotPlay: CannotPlay? = null,
     /** Only while something to play and a target are both selected. */
     val consequence: Consequence? = null,
     val starting: Boolean = false,

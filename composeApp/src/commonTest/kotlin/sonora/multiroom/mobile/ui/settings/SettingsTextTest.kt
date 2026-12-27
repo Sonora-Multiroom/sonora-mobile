@@ -1,7 +1,11 @@
 package sonora.multiroom.mobile.ui.settings
 
 import sonora.multiroom.mobile.domain.HubSourceRow
+import sonora.multiroom.mobile.domain.AddedAt
+import sonora.multiroom.mobile.domain.AddedLine
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.domain.Confirmation
+import sonora.multiroom.mobile.domain.RuntimeSourceRow
 import sonora.multiroom.mobile.domain.ExtensionBadge
 import sonora.multiroom.mobile.domain.ExtensionLine
 import sonora.multiroom.mobile.domain.GroupRow
@@ -189,5 +193,19 @@ class SettingsTextTest {
         )) {
             assertEquals("Keep playing", confirmCancelLabel(c), c.toString())
         }
+    }
+
+    @Test
+    fun theReasonComesBeforeWherePlayingAndTheKindAndReplacesTheAddedLine() {
+        val playing = HubSourceRow("id", "n", true, SourceKind.Stream, "x", listOf("Kitchen"), CannotPlay.Other)
+        assertEquals("The hub can't play this right now", hubSourceLine(playing))
+        assertFalse(hubSourceLinePlaying(playing))
+        val idle = HubSourceRow("id", "n", true, SourceKind.Radio, null, emptyList(), CannotPlay.RadioNotRunning)
+        assertEquals("Radio isn't running on the hub", hubSourceLine(idle))
+
+        val added = AddedLine(off = true, at = AddedAt.Today("10:30"), autoRemove = true)
+        val run = RuntimeSourceRow("id", "n", false, added, SourceKind.Link)
+        assertEquals("Off · Added today 10:30 · removed when it stops", runtimeSourceLine(run))
+        assertEquals("The hub can't play this right now", runtimeSourceLine(run.copy(cannotPlay = CannotPlay.Other)))
     }
 }

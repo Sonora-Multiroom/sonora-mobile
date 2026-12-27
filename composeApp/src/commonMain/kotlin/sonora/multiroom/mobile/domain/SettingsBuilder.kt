@@ -56,6 +56,7 @@ data class HubSourceRow(
     val detail: String?,
     /** Where a live playback uses it; empty when idle or off, so non-empty exactly when its switch asks. */
     val playingIn: List<String>,
+    val cannotPlay: CannotPlay? = null,
 )
 
 /** A source added at run time; [added] is the line under its name. */
@@ -66,6 +67,7 @@ data class RuntimeSourceRow(
     val added: AddedLine,
     /** Only for the tile: [SourceKind.Radio] for a station, [SourceKind.Link] for anything else added at run time. */
     val kind: SourceKind,
+    val cannotPlay: CannotPlay? = null,
 )
 
 /** The parts of "Off · Added today 14:30 · removed when it stops". */
@@ -121,6 +123,7 @@ object SettingsBuilder {
                 HubSourceRow(
                     it.id, it.name, it.enabled, it.kind, sourceDetail(it.kind, it.uri),
                     playingIn = if (it.enabled) sourcePlaces(it.id, snapshot) else emptyList(),
+                    cannotPlay = cannotPlay(it),
                 )
             }
 
@@ -129,7 +132,7 @@ object SettingsBuilder {
             .sortedWith(
                 compareByDescending<Source> { it.createdAt }.then(ByName { it.name to it.id }),
             )
-            .map { RuntimeSourceRow(it.id, it.name, it.enabled, addedLine(it, now, zone), if (it.kind == SourceKind.Radio) SourceKind.Radio else SourceKind.Link) }
+            .map { RuntimeSourceRow(it.id, it.name, it.enabled, addedLine(it, now, zone), if (it.kind == SourceKind.Radio) SourceKind.Radio else SourceKind.Link, cannotPlay(it)) }
 
         return SettingsContent(
             rooms, groups,

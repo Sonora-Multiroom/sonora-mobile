@@ -1,6 +1,7 @@
 package sonora.multiroom.mobile.ui
 
 import sonora.multiroom.mobile.data.HubError
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.data.RefusalReason
 import sonora.multiroom.mobile.domain.StartNames
 
@@ -358,4 +359,10 @@ fun keepFailureMessage(failure: KeepFailure): String = when (failure) {
 fun keepFailureElsewhereMessage(failure: KeepFailure): String = when (failure) {
     KeepFailure.NoRoom -> NO_ROOM_TO_KEEP
     is KeepFailure.CouldNotKeep -> "Couldn't keep ${failure.name}"
+}
+
+/** The app's own words for why a source cannot play (MOB-012). */
+fun cannotPlayText(why: CannotPlay): String = when (why) {
+    CannotPlay.RadioNotRunning -> "Radio isn't running on the hub"
+    CannotPlay.Other -> "The hub can't play this right now"
 }

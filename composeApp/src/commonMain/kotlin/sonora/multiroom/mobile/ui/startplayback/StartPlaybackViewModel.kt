@@ -231,7 +231,8 @@ class StartPlaybackViewModel(
         val shownSourceId = if (pendingElsewhere != null) pendingElsewhere.sourceId else s.selectedSourceId
         val content = baseContent?.let { it.copy(sources = hideListedStations(it.sources, rows, shownSourceId)) }
         val what = whatOf(s, station)
-        val sourceName = content?.sources?.firstOrNull { it.id == s.selectedSourceId }?.name
+        val source = content?.sources?.firstOrNull { it.id == s.selectedSourceId }
+        val sourceName = source?.name
         val targetName = if (fixedTarget != null) s.fixed?.takeIf { it.unusable == null }?.name
         else content?.targets?.firstOrNull { it.target == s.selectedTarget }?.name
         val hasWhat = if (what is StartWhat.Source) sourceName != null else what != null
@@ -245,7 +246,8 @@ class StartPlaybackViewModel(
             else -> PlayLabel.Play
         }
         // What the screen's own choices would stop is not what is on screen while another start runs.
-        val consequence = snapshot?.takeIf { ready && pendingElsewhere == null }
+        val cannotPlay = source?.cannotPlay?.takeIf { pendingElsewhere == null }
+        val consequence = snapshot?.takeIf { ready && pendingElsewhere == null && cannotPlay == null }
             ?.let { StartConsequence.of(it, what!!, s.selectedTarget!!) }
         return s.copy(
             content = content,
@@ -253,9 +255,10 @@ class StartPlaybackViewModel(
             radio = rows,
             playLabel = label,
             // A start the hub would refuse as "already playing" is not offered.
-            playEnabled = ready && !busy && s.connection == Connection.Live &&
+            playEnabled = ready && !busy && cannotPlay == null && s.connection == Connection.Live &&
                 consequence?.line !is ConsequenceLine.AlreadyPlaying,
             consequence = consequence,
+            cannotPlay = cannotPlay,
             otherStart = pendingElsewhere,
         )
     }
@@ -281,7 +284,8 @@ class StartPlaybackViewModel(
 
     fun onSelectSource(id: String) {
         _state.update { current ->
-            if (current.locked || current.content?.sources?.any { it.id == id } != true) return@update current
+            val option = current.content?.sources?.firstOrNull { it.id == id }
+            if (current.locked || option == null || option.cannotPlay != null) return@update current
             // At most one selection: a source clears the link (FR-005).
             forgetShareMessage()
             clearStation()

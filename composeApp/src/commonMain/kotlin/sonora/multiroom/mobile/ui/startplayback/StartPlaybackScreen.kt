@@ -8,6 +8,7 @@ import sonora.multiroom.mobile.ui.rooms.IconCircleButton
 import sonora.multiroom.mobile.ui.rooms.Message
 import sonora.multiroom.mobile.ui.rooms.StaleBanner
 import sonora.multiroom.mobile.ui.session.Connection
+import sonora.multiroom.mobile.ui.cannotPlayText
 import sonora.multiroom.mobile.ui.theme.SonoraIcons
 import sonora.multiroom.mobile.ui.theme.SonoraTheme
 import androidx.compose.foundation.background
@@ -309,6 +310,13 @@ private fun Footer(state: StartPlaybackUiState, onPlay: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // In place of any "will stop" line: the selected source cannot be played.
+        state.cannotPlay?.let { why ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(SonoraIcons.Info, contentDescription = null, tint = colors.warningText, modifier = Modifier.size(16.dp))
+                Text(cannotPlayText(why), style = SonoraTheme.type.body13, color = colors.warningText)
+            }
+        }
         state.consequence?.let { c ->
             c.line?.let { line ->
                 if (line is ConsequenceLine.WillStop) {

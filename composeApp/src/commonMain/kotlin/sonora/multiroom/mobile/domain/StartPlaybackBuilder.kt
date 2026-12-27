@@ -11,6 +11,8 @@ data class SourceOption(
     val kind: SourceKind,
     /** The source's address when it is a radio station (MOB-009); null for any other source. */
     val stationUri: String? = null,
+    /** Set when the hub cannot play it: listed, but it cannot be chosen or started. */
+    val cannotPlay: CannotPlay? = null,
 )
 
 data class TargetOption(
@@ -92,7 +94,7 @@ object StartPlaybackBuilder {
     fun build(snapshot: HubSnapshot): StartPlaybackContent {
         val sources = snapshot.sources
             .filter { it.enabled }
-            .map { SourceOption(it.id, it.name, it.kind, it.uri?.trim()?.takeIf(::isStationAddress)) }
+            .map { SourceOption(it.id, it.name, it.kind, it.uri?.trim()?.takeIf(::isStationAddress), cannotPlay(it)) }
             .sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
 
         val statuses = TargetStatuses(snapshot)

@@ -359,4 +359,22 @@ class SettingsBuilderTest {
     @Test
     fun noKeptSourceGivesAnEmptyList() =
         assertTrue(build(snapshot(sources = listOf(radio))).keptSources.isEmpty())
+
+    @Test
+    fun allThreeKindsOfRowSayWhyASourceCannotPlayAlsoWhenTurnedOff() {
+        for (enabled in listOf(true, false)) {
+            val content = build(
+                snapshot(
+                    sources = listOf(
+                        source("c", "C", enabled = enabled),
+                        source("k", "K", SourceOrigin.Kept, "radiobrowser://u1", enabled = enabled),
+                        source("r", "R", SourceOrigin.Runtime, enabled = enabled),
+                    ).map { it.copy(playable = false) },
+                ),
+            )
+            assertEquals(CannotPlay.Other, content.configuredSources.single().cannotPlay)
+            assertEquals(CannotPlay.RadioNotRunning, content.keptSources.single().cannotPlay)
+            assertEquals(CannotPlay.Other, content.runtimeSources.single().cannotPlay)
+        }
+    }
 }

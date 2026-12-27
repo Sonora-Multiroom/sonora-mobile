@@ -156,10 +156,10 @@ fun GroupSettingRow(item: Item<GroupRow>, controlsEnabled: Boolean, onToggle: (B
 }
 
 @Composable
-private fun SourceTile(kind: SourceKind) {
+private fun SourceTile(kind: SourceKind, dimmed: Boolean) {
     val style = SonoraTheme.colors.forKind(kind)
     Box(
-        Modifier.size(38.dp).background(style.tile, RoundedCornerShape(10.dp)),
+        Modifier.size(38.dp).alpha(if (dimmed) 0.5f else 1f).background(style.tile, RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(iconForKind(kind), contentDescription = null, tint = style.icon, modifier = Modifier.size(20.dp))
@@ -175,23 +175,28 @@ private fun HubSourceLines(item: Item<HubSourceRow>) {
     Text(
         row.name,
         style = type.body15.copy(fontWeight = FontWeight.SemiBold),
-        color = if (item.shownEnabled) colors.text else colors.textMuted,
+        color = if (item.shownEnabled && row.cannotPlay == null) colors.text else colors.textMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
     val playing = !item.removing && hubSourceLinePlaying(row)
+    val warning = !item.removing && row.cannotPlay != null
     Text(
         if (item.removing) REMOVING_LINE else hubSourceLine(row),
-        style = if (playing) type.body13 else type.label12,
-        color = if (playing) colors.accent else colors.textMuted,
-        maxLines = 1,
+        style = if (playing || warning) type.body13 else type.label12,
+        color = when {
+            warning -> colors.warningText
+            playing -> colors.accent
+            else -> colors.textMuted
+        },
+        maxLines = if (warning) 2 else 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
 @Composable
 fun ConfiguredSourceSettingRow(item: Item<HubSourceRow>, controlsEnabled: Boolean, onToggle: (Boolean) -> Unit) {
-    SwitchRow(item, controlsEnabled, onToggle, 60.dp, tile = { SourceTile(item.row.kind) }) { HubSourceLines(item) }
+    SwitchRow(item, controlsEnabled, onToggle, 60.dp, tile = { SourceTile(item.row.kind, item.row.cannotPlay != null) }) { HubSourceLines(item) }
 }
 
 /** A source the hub keeps: a configured row with a trash button left of the switch. */
@@ -199,7 +204,7 @@ fun ConfiguredSourceSettingRow(item: Item<HubSourceRow>, controlsEnabled: Boolea
 fun KeptSourceSettingRow(item: Item<HubSourceRow>, controlsEnabled: Boolean, onToggle: (Boolean) -> Unit, onRemove: () -> Unit) {
     SwitchRow(
         item, controlsEnabled, onToggle, 64.dp,
-        tile = { SourceTile(item.row.kind) },
+        tile = { SourceTile(item.row.kind, item.row.cannotPlay != null) },
         // The row is already dimmed whenever the button is off.
         trailing = { TrashButton(item.row.name, enabled = controlsEnabled && !item.removing, onRemove) },
     ) { HubSourceLines(item) }
@@ -236,17 +241,26 @@ fun RuntimeSourceSettingRow(item: Item<RuntimeSourceRow>, controlsEnabled: Boole
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SourceTile(row.kind)
+        SourceTile(row.kind, row.cannotPlay != null)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 row.name,
                 style = type.body15.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.text,
+                color = if (row.cannotPlay == null) colors.text else colors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val line = if (item.removing) REMOVING_LINE else addedLineText(row.added)
-            if (line != null) Text(line, style = type.label12, color = colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val line = if (item.removing) REMOVING_LINE else runtimeSourceLine(row)
+            val warning = !item.removing && row.cannotPlay != null
+            if (line != null) {
+                Text(
+                    line,
+                    style = if (warning) type.body13 else type.label12,
+                    color = if (warning) colors.warningText else colors.textMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         TrashButton(row.name, canRemove, onRemove, Modifier.alpha(if (canRemove) 1f else 0.5f))
     }

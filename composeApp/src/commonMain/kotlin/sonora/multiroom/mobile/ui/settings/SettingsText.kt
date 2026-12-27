@@ -7,8 +7,10 @@ import sonora.multiroom.mobile.domain.ExtensionBadge
 import sonora.multiroom.mobile.domain.ExtensionLine
 import sonora.multiroom.mobile.domain.HubSourceRow
 import sonora.multiroom.mobile.domain.RoomStatus
+import sonora.multiroom.mobile.domain.RuntimeSourceRow
 import sonora.multiroom.mobile.domain.joinNames
 import sonora.multiroom.mobile.domain.kindLabel
+import sonora.multiroom.mobile.ui.cannotPlayText
 import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.SessionState
 
@@ -68,14 +70,22 @@ fun groupMembersText(members: List<String>): String =
 fun groupPlayingText(sources: List<String>): String? =
     if (sources.isEmpty()) null else "Playing · " + sources.joinToString(" + ")
 
-/** "Playing in <where>" while a playback uses the source, otherwise its kind and detail. */
+/**
+ * Why the source cannot play, else "Playing in <where>" while a playback uses it, else its kind and
+ * detail.
+ */
 fun hubSourceLine(row: HubSourceRow): String = when {
+    row.cannotPlay != null -> cannotPlayText(row.cannotPlay)
     hubSourceLinePlaying(row) -> "Playing in ${joinNames(row.playingIn)}"
     else -> row.detail?.let { "${kindLabel(row.kind)} · $it" } ?: kindLabel(row.kind)
 }
 
 /** The line is the amber "Playing in" one, drawn as the rooms' status. */
-fun hubSourceLinePlaying(row: HubSourceRow): Boolean = row.playingIn.isNotEmpty()
+fun hubSourceLinePlaying(row: HubSourceRow): Boolean = row.cannotPlay == null && row.playingIn.isNotEmpty()
+
+/** A run-time row's line: why it cannot play in place of when it was added. */
+fun runtimeSourceLine(row: RuntimeSourceRow): String? =
+    row.cannotPlay?.let(::cannotPlayText) ?: addedLineText(row.added)
 
 const val CONFIGURED_EMPTY = "No sources in the hub's configuration."
 

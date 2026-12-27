@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui
 
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.domain.StartNames
 import kotlin.test.Test
@@ -410,5 +411,11 @@ class MessagesTest {
             assertEquals("Couldn't keep this station", keepFailureMessage(failure))
             assertEquals("Couldn't keep Jazz", keepFailureElsewhereMessage(failure))
         }
+    }
+
+    @Test
+    fun whyASourceCannotPlay() {
+        assertEquals("Radio isn't running on the hub", cannotPlayText(CannotPlay.RadioNotRunning))
+        assertEquals("The hub can't play this right now", cannotPlayText(CannotPlay.Other))
     }
 }
