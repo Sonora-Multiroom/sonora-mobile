@@ -54,7 +54,7 @@ only Phase 2 and US1's rows.
 
 **Independent test**: quickstart rows 2–7 and 15–17.
 
-- [ ] T016 [P] [US2] Write `TEST/domain/KeepStateTest.kt` for every row of [data-model.md](data-model.md#keepstate): null source; not a station; the source itself kept; another kept source with the same station, turned off, and with a label; a configured one with a label, turned off; an unknown one; both a kept and a configured one (`Kept`); a run-time station with `canBeKept` (`Offer`) and without (`None`)
+- [ ] T016 [P] [US2] Write `TEST/domain/KeepStateTest.kt` for every row of [data-model.md](data-model.md#keepstate): null source; not a station; the source itself kept; another kept source with the same station, turned off, and with a label; a configured one with a label, turned off; an unknown one; both a kept and a configured one (`Kept`); a run-time station with `canBeKept` (`Offer`, whatever the state of its playback) and without (`None`)
 - [ ] T017 [P] [US2] Write "Recent" tests in `TEST/domain/RadioTest.kt`: `stationOf` (label dropped, id in lower case, `uri = radiobrowser://<id>`, name kept, country, codec and bitrate null; null for another source); `addRecent` with a station that has no country, codec or bitrate moves an existing entry to the top with its name and details unchanged, and adds a new one when there is none; the limit of 10 stays; a station with details still replaces the entry
 - [ ] T018 [P] [US2] Write `keepSource` tests in `TEST/data/KtorHubRepositorySettingsTest.kt`: `PUT /api/v2/inputs/{id}/persistent` without a body; 200 is `Ok`; 409 keeps the reason `INPUT_STORE_FULL`; 400, 404 and 500 are `Rejected`; an answer after 5 s is accepted, after 6 s it is `Unreachable`
 - [ ] T019 [P] [US2] Write copy tests in `TEST/ui/MessagesTest.kt` for `keepFailure(error, name)` and its two messages: `INPUT_STORE_FULL` gives "The hub has no room for more kept sources. Remove one in Settings." everywhere; anything else gives "Couldn't keep this station" on its screen and "Couldn't keep <station>" elsewhere
@@ -71,11 +71,11 @@ only Phase 2 and US1's rows.
   - `detach(owner)` before the answer, and with a failure not consumed yet, posts the message that names the station to `AppMessages`;
   - a change of the hub address empties `keeping` and drops the late answer.
 - [ ] T025 [US2] Create `MAIN/ui/session/StationKeeper.kt`: `keep(source: Source, owner: Any)`, `keeping: StateFlow<Set<String>>`, `failure`, `consume(owner)`, `detach(owner)`, run in the app's scope and using `session.awaitFreshSnapshot()` ([research R5](research.md#r5-the-keep-request-outlives-now-playing)). Create it in `MAIN/AppGraph.kt`. Makes T024 pass
-- [ ] T026 [P] [US2] Write starter tests in `TEST/ui/session/PlaybackStarterTest.kt`: starting a listed station source, configured with a label or kept, tracks `stationOf(source)` with the route, the send time and the fence; another kind of source tracks nothing; a source gone from the snapshot before the answer is still tracked; a recovered start is tracked; a failed one is not. In `TEST/ui/session/RecentStationTrackerTest.kt`: such a station is recent after 30 s of play
+- [ ] T026 [US2] Write starter tests in `TEST/ui/session/PlaybackStarterTest.kt`: starting a listed station source, configured with a label or kept, tracks `stationOf(source)` with the route, the send time and the fence; another kind of source tracks nothing; a source gone from the snapshot before the answer is still tracked; a recovered start is tracked; a failed one is not. In `TEST/ui/session/RecentStationTrackerTest.kt`: such a station is recent after 30 s of play
 - [ ] T027 [US2] In `MAIN/ui/session/PlaybackStarter.kt` look the source up in the session's snapshot in `send`, keep its `Station` in `Flight`, and track it in `succeed`. Remove the comment "one picked from the sources never does". Makes T026 pass
 - [ ] T028 [P] [US2] Write `TEST/domain/NowPlayingBuilderTest.kt` cases: `sourceId` is the route's input id; `keep` is `Offer`, `Kept` and `None` for a run-time station, a kept one and a stream; `None` when the hub no longer lists the source
 - [ ] T029 [US2] In `MAIN/domain/NowPlayingBuilder.kt` add `sourceId` and `keep` to `NowPlayingContent.Playback`. Makes T028 pass
-- [ ] T030 [US2] Write view model tests in `TEST/ui/nowplaying/NowPlayingViewModelTest.kt`: `onKeep` sends one request for the playing source and sets `keeping`; nothing is sent when `keep` is not `Offer`, while keeping, or while the hub is unreachable; `Kept` in the snapshot wins over `keeping`; a failure becomes the screen's message once and the action is offered again; after the screen ended or was detached, the failure is not shown on it; a failure of another owner is not taken
+- [ ] T030 [US2] Write view model tests in `TEST/ui/nowplaying/NowPlayingViewModelTest.kt`: `onKeep` sends one request for the playing source and sets `keeping`; nothing is sent when `keep` is not `Offer`, while keeping, or while the hub is unreachable; `Kept` in the snapshot wins over `keeping`; a failure becomes the screen's message once and the action is offered again; after the screen ended or was detached, the failure is not shown on it; a failure of another owner is not taken; a failure that arrives while Start Playback covers the screen (after `onHidden`) is shown once the screen is visible again
 - [ ] T031 [US2] In `MAIN/ui/nowplaying/NowPlayingUiState.kt` add `keeping: Boolean`. In `MAIN/ui/nowplaying/NowPlayingViewModel.kt` take the keeper and the owner (the entry's destination key), add `onKeep()`, and detach when the screen is over and in `onCleared()`. Wire it in `MAIN/AppGraph.kt` and `MAIN/ui/nav/AppNavigation.kt`, where both ways back detach the keeper synchronously before `pop()`: the system Back in `NavDisplay`'s `onBack`, beside the starter's detach, and the "Rooms" control's `onBack` of the `NowPlaying` entry. Makes T030 pass
 - [ ] T032 [P] [US2] In `TEST/ui/theme/ContrastTest.kt` check `warningText` and `positive` at 4.5:1, and the `accent` outline at 3:1, on `badgeScrim` over `streamPanel` (blend the scrim first) and add the `Bookmark` icon (`M6 4h12v16l-6-4-6 4z`) to `MAIN/ui/theme/Icons.kt`
 - [ ] T033 [US2] Create `MAIN/ui/nowplaying/KeepChip.kt` from `design/screens/NowPlayingKeep.dc.html`, with the states and announcements of [contracts/keep-ui.md](contracts/keep-ui.md#now-playing-the-chip): 44 dp touch height, 16 dp from the right, 6 dp from the bottom, 11 sp semibold capitals, 14 dp icon, `chip` shape on `badgeScrim`. In `MAIN/ui/nowplaying/NowPlayingScreen.kt` lay it over `KindPanel` in a wrapping `Box`, not inside it, because the panel clears the semantics below it. Update `KindPanel`'s comment if it no longer holds
@@ -125,9 +125,9 @@ T001 → Phase 2 (T002–T005) → US1 (T006–T015) → US2 (T016–T033) → U
 all stories → T041–T044 → T045; T044 → T046
 ```
 
-- Phase 2: T003 before T005 only if one person does both; they touch different files.
+- Phase 2: T002–T003 and T004–T005 are independent of each other.
 - US1: T010 and T011 before T013; T014 before T015. T012 stands alone.
-- US2: T012 before T022; T020 before T029; T022 and T023 before T025; T025 before T031; T021 before T027;
+- US2: T012 before T022; T020 before T029; T022 and T023 before T024; T025 before T031; T021 before T026;
   T029, T031 and T032 before T033.
 - US3 needs US1's rows (T010, T015) but nothing from US2.
 - T046 needs no hub: a cloud session may do it right after T044.
@@ -136,7 +136,7 @@ all stories → T041–T044 → T045; T044 → T046
 
 - Phase 2: T002 beside T004.
 - US1: T006, T007, T008 and T009 (four test files).
-- US2: T016, T017, T018 and T019; later T026, T028 and T032.
+- US2: T016, T017, T018 and T019; later T028 and T032, beside T024.
 - US3: T034 first; T036 can be written beside it.
 - Polish: T041, T042 and T043.
 

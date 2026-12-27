@@ -177,13 +177,14 @@ restart the hub; then open Start Playback and Settings → Sources.
   none.
 - **FR-003**: Removing a kept source MUST always ask first, because it is removed for everyone in the
   house. When it plays, the question MUST name where playback will stop.
-- **FR-004**: Configured sources MUST still offer no removal. Run-time sources MUST behave as today.
+- **FR-004**: Configured sources MUST still offer no removal. Run-time sources MUST behave as today,
+  except that they show the reason of FR-013.
 
 **Keeping**
 
 - **FR-005**: Now Playing MUST offer "Keep station" while the playing source is a run-time
-  station, no configured or kept source carries that station, and the hub can keep sources. No other
-  screen offers keeping.
+  station, no configured or kept source carries that station, and the hub can keep sources. This does
+  not depend on the playback's state (starting, playing, failed). No other screen offers keeping.
 - **FR-006**: Keeping MUST NOT stop, restart or otherwise change the playback.
 - **FR-007**: A station is already kept when a kept source, on or off, carries the same station. The
   app MUST then say that it is kept and MUST NOT offer to keep it again. A station is told by the
@@ -192,7 +193,7 @@ restart the hub; then open Start Playback and Settings → Sources.
 - **FR-009**: While the request runs, the action MUST be disabled.
 - **FR-010**: A failure MUST be said in plain words: no room for more sources; otherwise, the station
   could not be kept. When no answer arrives, the app MUST read the hub's state first and say a failure
-  only if the station is not kept there. No request is retried by itself.
+  only if the station is not kept there, or if the state cannot be read either. No request is retried by itself.
 - **FR-011**: Keeping MUST be offered for radio stations only.
 
 **Recent**
@@ -243,6 +244,8 @@ restart the hub; then open Start Playback and Settings → Sources.
   unplayable row, the removal question) and `StartPlaybackUnplayable`.
 - The artboard draws the failure notice light on dark. The app shows it in the notice it already uses for
   every other failure on Now Playing.
+- Turning a source on or off and removing one wait as long for the hub's answer as keeping does, because
+  for a kept source the hub saves those changes in the same way.
 - The hub decides once per run whether a kept source can play, so this changes only with a hub restart.
   The app then reconnects and reads the whole state again, which is how an open screen learns of it.
 - One-tap shortcuts that point at a kept station remain a separate backlog item.

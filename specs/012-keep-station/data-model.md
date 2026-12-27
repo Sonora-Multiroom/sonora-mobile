@@ -55,6 +55,8 @@ The same mapping serves the full read and the event stream (`input.created`, `in
 | 4 | `source.canBeKept` | `Offer` |
 | 5 | otherwise | `None` |
 
+The playback's own state (starting, playing, failed) plays no part.
+
 `NowPlayingContent.Playback` gains `sourceId` (the route's input id) and `keep: KeepState`.
 
 ## CannotPlay
