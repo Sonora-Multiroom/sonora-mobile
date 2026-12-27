@@ -25,6 +25,9 @@ sealed interface NowPlayingContent {
         val changeSourceVisible: Boolean,
         /** Null when the target is unknown or has no known rooms: no pills, no mute. */
         val volume: VolumeSection?,
+        /** The route's input, which [keep] is about. */
+        val sourceId: String,
+        val keep: KeepState,
     ) : NowPlayingContent
 }
 
@@ -94,6 +97,8 @@ object NowPlayingBuilder {
             changeSourceVisible = route.target !is Target.Unknown &&
                 (route.joinMode == JoinMode.Replace || route.joinMode == JoinMode.Unknown),
             volume = volumeSection(route, rooms, groups, master),
+            sourceId = route.inputId,
+            keep = keepState(snapshot, source),
         )
     }
 

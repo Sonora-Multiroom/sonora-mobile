@@ -353,4 +353,20 @@ class StartPlaybackBuilderTest {
         assertEquals(null, options.getValue("jazz").stationUri)
         assertEquals("radiobrowser://a", options.getValue("l1").stationUri)
     }
+
+    @Test
+    fun aListedStationIsLeftOutWhateverLabelItsSourceHas() {
+        val sources = listOf(source("l1", "DJ FM", uri = "radiobrowser://u1#label"), source("jazz"))
+        val rows = radioRows(true, listOf(station("u1")), null)!!
+        val options = StartPlaybackBuilder.build(snapshot(sources = sources)).sources
+        assertEquals(listOf("jazz"), hideListedStations(options, rows, null).map { it.id })
+    }
+
+    @Test
+    fun anUnplayableSourceKeepsItsPlaceAndSaysWhy() {
+        val sources = listOf(source("b", "Bravo", uri = "radiobrowser://u9").copy(playable = false), source("c", "Charlie"), source("a", "Alpha"))
+        val options = StartPlaybackBuilder.build(snapshot(sources = sources)).sources
+        assertEquals(listOf("a", "b", "c"), options.map { it.id })
+        assertEquals(listOf(null, CannotPlay.RadioNotRunning, null), options.map { it.cannotPlay })
+    }
 }

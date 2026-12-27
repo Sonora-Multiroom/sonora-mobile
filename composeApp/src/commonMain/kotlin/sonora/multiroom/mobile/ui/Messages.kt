@@ -1,6 +1,7 @@
 package sonora.multiroom.mobile.ui
 
 import sonora.multiroom.mobile.data.HubError
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.data.RefusalReason
 import sonora.multiroom.mobile.domain.StartNames
 
@@ -334,4 +335,34 @@ fun radioFailure(error: HubError): RadioFailure = when {
     error is HubError.Rejected && error.status == 404 && error.problemType?.startsWith(RADIO_PROBLEM_PREFIX) != true ->
         RadioFailure.Gone
     else -> RadioFailure.Catalogue
+}
+
+/** Why keeping a station failed (MOB-012). */
+sealed interface KeepFailure {
+    data object NoRoom : KeepFailure
+    data class CouldNotKeep(val name: String) : KeepFailure
+}
+
+fun keepFailure(error: HubError, name: String): KeepFailure =
+    if (error is HubError.Rejected && error.reason == RefusalReason.INPUT_STORE_FULL) KeepFailure.NoRoom
+    else KeepFailure.CouldNotKeep(name)
+
+private const val NO_ROOM_TO_KEEP = "The hub has no room for more kept sources. Remove one in Settings."
+
+/** On the Now Playing that asked, where "this station" is clear. */
+fun keepFailureMessage(failure: KeepFailure): String = when (failure) {
+    KeepFailure.NoRoom -> NO_ROOM_TO_KEEP
+    is KeepFailure.CouldNotKeep -> "Couldn't keep this station"
+}
+
+/** Once that screen is gone, so the station is named. */
+fun keepFailureElsewhereMessage(failure: KeepFailure): String = when (failure) {
+    KeepFailure.NoRoom -> NO_ROOM_TO_KEEP
+    is KeepFailure.CouldNotKeep -> "Couldn't keep ${failure.name}"
+}
+
+/** The app's own words for why a source cannot play (MOB-012). */
+fun cannotPlayText(why: CannotPlay): String = when (why) {
+    CannotPlay.RadioNotRunning -> "Radio isn't running on the hub"
+    CannotPlay.Other -> "The hub can't play this right now"
 }

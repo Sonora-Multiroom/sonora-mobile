@@ -1,9 +1,9 @@
 package sonora.multiroom.mobile.ui.settings
 
-import sonora.multiroom.mobile.domain.ConfiguredSourceRow
 import sonora.multiroom.mobile.domain.Confirmation
 import sonora.multiroom.mobile.domain.ExtensionsContent
 import sonora.multiroom.mobile.domain.GroupRow
+import sonora.multiroom.mobile.domain.HubSourceRow
 import sonora.multiroom.mobile.domain.ItemKey
 import sonora.multiroom.mobile.domain.RoomRow
 import sonora.multiroom.mobile.domain.RuntimeSourceRow
@@ -38,7 +38,9 @@ data class Item<R>(
 data class SettingsLists(
     val rooms: List<Item<RoomRow>>,
     val groups: List<Item<GroupRow>>,
-    val configuredSources: List<Item<ConfiguredSourceRow>>,
+    val configuredSources: List<Item<HubSourceRow>>,
+    /** Without the ids the hub already removed; a row being removed is marked. */
+    val keptSources: List<Item<HubSourceRow>>,
     /** Without the ids the hub already removed; a row being removed is marked. */
     val runtimeSources: List<Item<RuntimeSourceRow>>,
 )

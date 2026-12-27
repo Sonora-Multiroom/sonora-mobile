@@ -50,8 +50,14 @@ interface HubRepository {
 
     suspend fun setSourceEnabled(sourceId: String, enabled: Boolean): HubResult<Unit>
 
-    /** Removes a runtime source. 404 stays Rejected(404) here; the caller treats it as removed. */
+    /** Removes a run-time or kept source. 404 stays Rejected(404) here; the caller treats it as removed. */
     suspend fun removeSource(sourceId: String): HubResult<Unit>
+
+    /**
+     * Keeps a run-time source across hub restarts (HUB-041). Its playback is not touched. Already
+     * kept is Ok. The body of the answer is ignored; the hub's state confirms.
+     */
+    suspend fun keepSource(sourceId: String): HubResult<Unit>
 
     /** The hub's extension inventory (captured at hub start-up; connection states change later). */
     suspend fun extensions(): HubResult<ExtensionInventory>
@@ -157,6 +163,9 @@ sealed interface HubError {
 
 /** The refusal reasons the hub sends in [HubError.Rejected.reason]. */
 object RefusalReason {
+    /** The hub keeps as many sources as it can (API 0.1.35). */
+    const val INPUT_STORE_FULL = "INPUT_STORE_FULL"
+
     /** The room carries as many playbacks as it can (API 0.1.21). */
     const val ROUTE_LIMIT_REACHED = "ROUTE_LIMIT_REACHED"
 

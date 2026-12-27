@@ -86,6 +86,19 @@ class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository
         },
     )
 
+    // Keeping a source, turning a kept one on or off and removing it write the hub's store (HUB-041), so these wait
+    // longer than the hub's own 5 s bound on a write. Reading the sources stays on [inputs].
+    private val storedInputs = InputsApi(
+        address.baseUrl,
+        client.config {
+            install(HttpTimeout) {
+                requestTimeoutMillis = STORE_TIMEOUT_MILLIS
+                socketTimeoutMillis = STORE_TIMEOUT_MILLIS
+                connectTimeoutMillis = HUB_TIMEOUT_MILLIS
+            }
+        },
+    )
+
     override suspend fun snapshot(): HubResult<HubSnapshot> = coroutineScope {
         // The hub omits disabled items by default; Rooms must show them as "Off".
         val o = async { hubCall { outputs.listOutputs(includeDisabled = true) } }
@@ -236,10 +249,13 @@ class KtorHubRepository(address: HubAddress, client: HttpClient) : HubRepository
         hubCallUnit { groups.setGroupEnabled(groupId, EnabledRequest(enabled)) }
 
     override suspend fun setSourceEnabled(sourceId: String, enabled: Boolean): HubResult<Unit> =
-        hubCallUnit { inputs.setInputEnabled(sourceId, EnabledRequest(enabled)) }
+        hubCallUnit { storedInputs.setInputEnabled(sourceId, EnabledRequest(enabled)) }
 
     override suspend fun removeSource(sourceId: String): HubResult<Unit> =
-        hubCallUnit { inputs.deleteInput(sourceId) }
+        hubCallUnit { storedInputs.deleteInput(sourceId) }
+
+    override suspend fun keepSource(sourceId: String): HubResult<Unit> =
+        hubCallUnit { storedInputs.persistInput(sourceId) }
 
     override suspend fun extensions(): HubResult<ExtensionInventory> =
         when (val result = hubCall { extensions.listExtensions() }) {

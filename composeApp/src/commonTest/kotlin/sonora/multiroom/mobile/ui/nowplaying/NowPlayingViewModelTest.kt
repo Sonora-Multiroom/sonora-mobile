@@ -22,6 +22,8 @@ import sonora.multiroom.mobile.ui.rooms.unreachable
 import sonora.multiroom.mobile.ui.session.AppMessages
 import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
+import sonora.multiroom.mobile.ui.session.StationKeeper
+import sonora.multiroom.mobile.domain.KeepState
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.launch
@@ -88,6 +90,7 @@ class NowPlayingViewModelTest {
         val messages: AppMessages,
         val posted: MutableList<String>,
         val handle: SavedStateHandle,
+        val keeper: StationKeeper,
     ) {
         val repo get() = factory.last
         val ui get() = vm.state.value
@@ -108,14 +111,15 @@ class NowPlayingViewModelTest {
         backgroundScope.launch { messages.messages.collect { posted += it } }
         runCurrent()
         factory.last.snapshotResult = { HubResult.Ok(snapshot) }
-        val vm = NowPlayingViewModel(routeId, handle, session, messages)
+        val keeper = StationKeeper(backgroundScope, session, messages)
+        val vm = NowPlayingViewModel(routeId, handle, session, messages, keeper, "screen")
         if (visible) vm.onVisible()
         runCurrent()
         if (follow) {
             factory.last.send(StreamSignal.Opened)
             runCurrent()
         }
-        return Setup(vm, session, factory, messages, posted, handle)
+        return Setup(vm, session, factory, messages, posted, handle, keeper)
     }
 
     private fun Setup.content() = assertNotNull(ui.content)
@@ -136,7 +140,8 @@ class NowPlayingViewModelTest {
         session.acquire(); runCurrent(); session.release()
         assertEquals(1, factory.last.snapshotCalls)
 
-        val vm = NowPlayingViewModel("r1", SavedStateHandle(), session, AppMessages())
+        val messages = AppMessages()
+        val vm = NowPlayingViewModel("r1", SavedStateHandle(), session, messages, StationKeeper(backgroundScope, session, messages), "screen")
         runCurrent()
         assertEquals("Radio Paradise", vm.state.value.content?.sourceName)
         assertEquals(1, factory.last.snapshotCalls)
@@ -760,10 +765,11 @@ class NowPlayingViewModelTest {
         factory.last.snapshotDelayMs = 500
         session.requestRefresh(); runCurrent()
         val handle = SavedStateHandle()
-        val vm = NowPlayingViewModel("r9", handle, session, messages, startedAfterSeq = session.startedSeq, targetName = "Bedroom")
+        val keeper = StationKeeper(backgroundScope, session, messages)
+        val vm = NowPlayingViewModel("r9", handle, session, messages, keeper, "screen", startedAfterSeq = session.startedSeq, targetName = "Bedroom")
         vm.onVisible() // a Now Playing that decides "ended" is on screen
         runCurrent()
-        return Setup(vm, session, factory, messages, posted, handle)
+        return Setup(vm, session, factory, messages, posted, handle, keeper)
     }
 
     @Test
@@ -860,12 +866,166 @@ class NowPlayingViewModelTest {
         // Rooms holds the session, so showing Now Playing does not restart it.
         session.acquire(); runCurrent()
         factory.last.send(StreamSignal.Opened); runCurrent()
-        val vm = NowPlayingViewModel("r1", SavedStateHandle(), session, AppMessages())
+        val messages = AppMessages()
+        val vm = NowPlayingViewModel("r1", SavedStateHandle(), session, messages, StationKeeper(backgroundScope, session, messages), "screen")
         runCurrent()
         vm.onVisible(); runCurrent()
         assertEquals(Exit.Ended(null), vm.state.value.exit)
         assertEquals(2, factory.last.snapshotCalls)
         vm.onHidden()
         session.release()
+    }
+
+    // ---- 012: keeping the station -----------------------------------------------------------------
+
+    private val station = Source(
+        "run", "Jazz", "radiobrowser://u1", SourceOrigin.Runtime, false, true, SourceKind.Radio, canBeKept = true,
+    )
+
+    private fun stationSnapshot(origin: SourceOrigin = SourceOrigin.Runtime, playing: Boolean = true) = HubSnapshot(
+        rooms = listOf(room("office", "Office", 40)),
+        groups = emptyList(),
+        routes = if (playing) listOf(route("r1", "run", Target.Room("office"))) else emptyList(),
+        sources = listOf(station.copy(origin = origin, canBeKept = origin == SourceOrigin.Runtime)),
+        masterMuted = false,
+    )
+
+    private val refused = HubResult.Err(HubError.Rejected(404, null))
+
+    @Test
+    fun keepSendsOneRequestAndShowsKeepingUntilTheHubSaysKept() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        assertEquals(KeepState.Offer, s.content().keep)
+        s.repo.actionDelayMs = 100
+        s.vm.onKeep(); runCurrent()
+        s.vm.onKeep(); runCurrent()
+        assertTrue(s.ui.keeping)
+        assertEquals(listOf(listOf<Any>("run")), s.calls("keepSource").map { it.args })
+        s.repo.snapshotResult = { HubResult.Ok(stationSnapshot(SourceOrigin.Kept)) }
+        advanceTimeBy(101); runCurrent()
+        assertEquals(KeepState.Kept, s.content().keep)
+        assertFalse(s.ui.keeping)
+        assertNull(s.ui.message)
+        s.vm.onKeep(); runCurrent()
+        assertEquals(1, s.calls("keepSource").size)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun nothingIsSentWithoutAnOfferOrAHub() = runViewModelTest {
+        val none = live()
+        none.vm.onKeep(); runCurrent()
+        assertTrue(none.calls("keepSource").isEmpty())
+        none.vm.onHidden()
+
+        val stale = live(snapshot = stationSnapshot())
+        stale.repo.snapshotResult = { unreachable }
+        stale.session.requestRefresh(); runCurrent()
+        stale.vm.onKeep(); runCurrent()
+        assertTrue(stale.calls("keepSource").isEmpty())
+        stale.vm.onHidden()
+    }
+
+    @Test
+    fun aFailureIsSaidOnceAndTheActionOfferedAgain() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.vm.onKeep(); runCurrent()
+        assertEquals("Couldn't keep this station", s.ui.message)
+        assertFalse(s.ui.keeping)
+        assertEquals(KeepState.Offer, s.content().keep)
+        s.vm.consumeMessage(); runCurrent()
+        assertTrue(s.keeper.failures.value.isEmpty())
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun anEndedScreenDoesNotShowTheFailure() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.repo.actionDelayMs = 100
+        s.vm.onKeep(); runCurrent()
+        s.refresh(stationSnapshot(playing = false)); runCurrent()
+        assertIs<Exit.Ended>(s.ui.exit)
+        advanceTimeBy(101); runCurrent()
+        assertNull(s.ui.message)
+        assertTrue("Couldn't keep Jazz" in s.posted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aDetachedScreenDoesNotShowTheFailure() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.repo.actionDelayMs = 100
+        s.vm.onKeep(); runCurrent()
+        s.keeper.detach("screen")
+        advanceTimeBy(101); runCurrent()
+        assertNull(s.ui.message)
+        assertEquals(listOf("Couldn't keep Jazz"), s.posted)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aFailureOfAnotherScreenIsNotTaken() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.keeper.keep(station, "other"); runCurrent()
+        assertNull(s.ui.message)
+        assertEquals(setOf<Any>("other"), s.keeper.failures.value.keys)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aFailureWhileCoveredIsShownWhenTheScreenIsBack() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.repo.actionDelayMs = 100
+        s.vm.onKeep(); runCurrent()
+        s.vm.onHidden()
+        advanceTimeBy(101); runCurrent()
+        assertNull(s.ui.message)
+        s.vm.onVisible(); runCurrent()
+        assertEquals("Couldn't keep this station", s.ui.message)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aFailureStillOnScreenWhenThePlaybackEndsIsSaidOnRooms() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.vm.onKeep(); runCurrent()
+        assertEquals("Couldn't keep this station", s.ui.message)
+        s.refresh(stationSnapshot(playing = false)); runCurrent()
+        assertIs<Exit.Ended>(s.ui.exit)
+        assertEquals("Couldn't keep Jazz", s.posted.last())
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aShownFailureIsNotSaidAgain() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.vm.onKeep(); runCurrent()
+        s.vm.consumeMessage(); runCurrent()
+        assertNull(s.ui.message)
+        assertTrue(s.keeper.failures.value.isEmpty())
+        s.keeper.detach("screen"); runCurrent()
+        assertTrue(s.posted.isEmpty())
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aReopenedScreenTakesBackTheRunningRequest() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.repo.actionDelayMs = 100
+        s.keeper.keep(station, "left"); runCurrent()
+        s.keeper.detach("left")
+        s.refresh(stationSnapshot()); runCurrent()
+        advanceTimeBy(101); runCurrent()
+        assertEquals("Couldn't keep this station", s.ui.message)
+        assertTrue(s.posted.isEmpty())
+        s.vm.onHidden()
     }
 }

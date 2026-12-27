@@ -23,6 +23,7 @@ import sonora.multiroom.mobile.ui.session.HubSession
 import sonora.multiroom.mobile.ui.session.PlaybackStarter
 import sonora.multiroom.mobile.ui.session.RadioAvailability
 import sonora.multiroom.mobile.ui.session.RecentStationTracker
+import sonora.multiroom.mobile.ui.session.StationKeeper
 import sonora.multiroom.mobile.ui.session.StationPicker
 import sonora.multiroom.mobile.ui.session.SettingsActions
 import sonora.multiroom.mobile.ui.session.SettingsNavigator
@@ -91,6 +92,9 @@ class AppGraph(
     /** Runs starts so they outlive their screen (research R9). */
     val starter = PlaybackStarter(appScope, session, messages, recentTracker)
 
+    /** Runs "Keep station" so it outlives Now Playing (MOB-012). */
+    val stationKeeper = StationKeeper(appScope, session, messages)
+
     /** The Settings tab and the sheet request, which outlive the Settings entry (research R2). */
     val settingsNavigator = SettingsNavigator()
 
@@ -118,8 +122,11 @@ class AppGraph(
 
     fun shareTargetsViewModel() = ShareTargetsViewModel(session, shareSelectionStore)
 
-    fun nowPlayingViewModel(routeId: String, savedState: SavedStateHandle, startedAfterSeq: Long? = null, targetName: String? = null) =
-        NowPlayingViewModel(routeId, savedState, session, messages, startedAfterSeq, targetName)
+    fun nowPlayingViewModel(key: Destination.NowPlaying, savedState: SavedStateHandle) =
+        NowPlayingViewModel(
+            key.routeId, savedState, session, messages, stationKeeper, owner = key,
+            startedAfterSeq = key.startedAfterSeq, targetName = key.targetName,
+        )
 
     fun startPlaybackViewModel(key: Destination.StartPlayback, savedState: SavedStateHandle) =
         StartPlaybackViewModel(

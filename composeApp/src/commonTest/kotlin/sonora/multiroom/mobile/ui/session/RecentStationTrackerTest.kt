@@ -296,4 +296,17 @@ class RecentStationTrackerTest {
         assertEquals(1, s.tracker.pending.value.size)
         s.session.release()
     }
+
+    @Test
+    fun aStationMadeFromASourceIsRecentAfterThirtySeconds() = runTest {
+        val s = setup()
+        val source = sonora.multiroom.mobile.domain.source("fav", "Mango", uri = "radiobrowser://U1#djfm")
+        val station = sonora.multiroom.mobile.domain.stationOf(source)!!
+        // The hub's input keeps the address as configured.
+        s.playing = listOf(Playing(station.copy(uri = "radiobrowser://U1#djfm"), "r1", RouteStatus.Active, startedAt = base))
+        runCurrent()
+        s.track(station, "r1")
+        advanceTimeBy(32_500); runCurrent()
+        assertEquals(listOf("u1"), s.recent())
+    }
 }

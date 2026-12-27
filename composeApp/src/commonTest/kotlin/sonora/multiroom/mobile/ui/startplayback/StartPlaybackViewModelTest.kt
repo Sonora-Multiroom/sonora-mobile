@@ -7,6 +7,7 @@ import sonora.multiroom.mobile.data.HubResult
 import sonora.multiroom.mobile.data.InMemoryHubAddressStore
 import sonora.multiroom.mobile.data.InMemoryRadioStore
 import sonora.multiroom.mobile.data.encodeStation
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.domain.ConsequenceLine
 import sonora.multiroom.mobile.domain.Extension
 import sonora.multiroom.mobile.domain.ExtensionConnection
@@ -1472,6 +1473,100 @@ class StartPlaybackViewModelTest {
         s.repo.send(StreamSignal.Change(HubChange.RoomUpdated(room("bedroom", "Bed Room")))); runCurrent()
         advanceTimeBy(101); runCurrent()
         assertEquals("Bed Room", s.ui.content?.targets?.first { it.target == bedroom }?.name)
+        s.vm.onHidden()
+    }
+
+    // ---- 012: a source the hub cannot play -----------------------------------------------------
+
+    private fun withJazz(playable: Boolean) =
+        snapshot(sources = listOf(source("jazz", "Jazz24").copy(playable = playable), source("news", "News")))
+
+    @Test
+    fun anUnplayableSourceCannotBeSelected() = runViewModelTest {
+        val s = live(snapshot = withJazz(false))
+        s.vm.onSelectSource("jazz"); runCurrent()
+        assertNull(s.ui.selectedSourceId)
+        assertNull(s.ui.cannotPlay)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aSelectedSourceThatBecomesUnplayableStaysSelectedWithPlayOffAndRecovers() = runViewModelTest {
+        val s = live()
+        s.pickJazzInBedroom(); runCurrent()
+        val label = s.ui.playLabel
+        assertTrue(s.ui.playEnabled)
+
+        s.refresh(withJazz(false)); runCurrent()
+        assertEquals("jazz", s.ui.selectedSourceId)
+        assertFalse(s.ui.playEnabled)
+        assertEquals(label, s.ui.playLabel)
+        assertEquals(CannotPlay.Other, s.ui.cannotPlay)
+        assertNull(s.ui.consequence)
+        s.vm.onPlay(); runCurrent()
+        assertTrue(s.repo.calls.none { it.name == "startSource" })
+
+        s.refresh(withJazz(true)); runCurrent()
+        assertNull(s.ui.cannotPlay)
+        assertTrue(s.ui.playEnabled)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun changeSourceTreatsAnUnplayableSourceTheSameWay() = runViewModelTest {
+        val s = fixed()
+        s.vm.onSelectSource("jazz"); runCurrent()
+        s.refresh(withJazz(false)); runCurrent()
+        assertEquals("jazz", s.ui.selectedSourceId)
+        assertFalse(s.ui.playEnabled)
+        assertEquals(CannotPlay.Other, s.ui.cannotPlay)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun theReasonIsHiddenWhileAnotherStartIsPending() = runViewModelTest {
+        val s = live()
+        s.pickJazzInBedroom(); runCurrent()
+        s.refresh(withJazz(false)); runCurrent()
+        s.repo.startDelayMs = 1000
+        s.startElsewhere(StartWhat.Source("news"), bedroom, StartNames("News", "Bedroom")); runCurrent()
+        assertNull(s.ui.cannotPlay)
+        s.vm.onHidden()
+    }
+
+    private fun keptMango(playable: Boolean) = snapshot(
+        sources = listOf(
+            source("jazz", "Jazz24"),
+            stationInput("kept").copy(origin = SourceOrigin.Kept, playable = playable),
+        ),
+    )
+
+    @Test
+    fun whileTheHubCannotPlayStationsARecentOneIsNotOfferedAndItsSourceStaysListed() = runViewModelTest {
+        val s = live(radio = true, snapshot = keptMango(false), store = InMemoryRadioStore(recent = listOf(mango)))
+        assertNull(s.ui.radio)
+        assertEquals(CannotPlay.RadioNotRunning, s.ui.content?.sources?.first { it.id == "kept" }?.cannotPlay)
+
+        s.refresh(keptMango(true)); runCurrent()
+        assertEquals(listOf(mango), s.ui.radio?.recent)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aChosenStationIsDroppedOnceTheHubCannotPlayStations() = runViewModelTest {
+        val s = live(radio = true, snapshot = keptMango(true))
+        s.vm.onSelectTarget(bedroom)
+        s.picker.pick(mango); runCurrent()
+        assertTrue(s.ui.playEnabled)
+
+        s.refresh(keptMango(false)); runCurrent()
+        assertNull(s.ui.selectedStation)
+        assertFalse(s.ui.playEnabled)
+        s.vm.onPlay(); runCurrent()
+        assertTrue(s.repo.calls.none { it.name == "playLink" })
+
+        s.refresh(keptMango(true)); runCurrent()
+        assertNull(s.ui.selectedStation)
         s.vm.onHidden()
     }
 }

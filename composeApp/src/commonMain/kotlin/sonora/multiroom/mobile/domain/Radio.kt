@@ -130,9 +130,22 @@ fun groupThousands(count: Long): String {
 
 // ---- Recent -------------------------------------------------------------------------------
 
-/** [station] first, any older entry with its `uuid` removed, cut to [RECENT_LIMIT]. */
-fun addRecent(list: List<Station>, station: Station): List<Station> =
-    (listOf(station) + list.filterNot { it.uuid == station.uuid }).take(RECENT_LIMIT)
+/**
+ * [station] first, any older entry with its `uuid` removed, cut to [RECENT_LIMIT]. A station with
+ * no details (one made from a source, [stationOf]) does not overwrite an entry that may have them:
+ * that entry only moves to the top.
+ */
+fun addRecent(list: List<Station>, station: Station): List<Station> {
+    val bare = station.countryCode == null && station.codec == null && station.bitrate == null
+    val entry = list.firstOrNull { bare && it.uuid == station.uuid } ?: station
+    return (listOf(entry) + list.filterNot { it.uuid == station.uuid }).take(RECENT_LIMIT)
+}
+
+/** The station a source carries, known by its name only; null for any other source. */
+fun stationOf(source: Source): Station? = stationId(source.uri)?.let { id ->
+    // Without the address's label: this is what a later start of the "Recent" row sends.
+    Station(id, "radiobrowser://$id", source.name, countryCode = null, codec = null, bitrate = null)
+}
 
 // ---- Availability -------------------------------------------------------------------------
 

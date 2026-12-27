@@ -1,7 +1,11 @@
 package sonora.multiroom.mobile.ui.settings
 
-import sonora.multiroom.mobile.domain.ConfiguredSourceRow
+import sonora.multiroom.mobile.domain.HubSourceRow
+import sonora.multiroom.mobile.domain.AddedAt
+import sonora.multiroom.mobile.domain.AddedLine
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.domain.Confirmation
+import sonora.multiroom.mobile.domain.RuntimeSourceRow
 import sonora.multiroom.mobile.domain.ExtensionBadge
 import sonora.multiroom.mobile.domain.ExtensionLine
 import sonora.multiroom.mobile.domain.GroupRow
@@ -68,19 +72,19 @@ class SettingsTextTest {
     }
 
     @Test
-    fun configuredLines() {
+    fun hubSourceLines() {
         fun row(kind: SourceKind, detail: String?, playingIn: List<String> = emptyList()) =
-            ConfiguredSourceRow("id", "n", true, kind, detail, playingIn)
-        assertEquals("Stream · stream.radioparadise.com", configuredLine(row(SourceKind.Stream, "stream.radioparadise.com")))
-        assertEquals("File · morning.flac", configuredLine(row(SourceKind.File, "morning.flac")))
-        assertEquals("Line-in · plughw:…", configuredLine(row(SourceKind.LineIn, "plughw:…")))
-        assertEquals("Line-in", configuredLine(row(SourceKind.LineIn, null)))
-        assertFalse(configuredLinePlaying(row(SourceKind.Stream, "x")))
+            HubSourceRow("id", "n", true, kind, detail, playingIn)
+        assertEquals("Stream · stream.radioparadise.com", hubSourceLine(row(SourceKind.Stream, "stream.radioparadise.com")))
+        assertEquals("File · morning.flac", hubSourceLine(row(SourceKind.File, "morning.flac")))
+        assertEquals("Line-in · plughw:…", hubSourceLine(row(SourceKind.LineIn, "plughw:…")))
+        assertEquals("Line-in", hubSourceLine(row(SourceKind.LineIn, null)))
+        assertFalse(hubSourceLinePlaying(row(SourceKind.Stream, "x")))
 
         val one = row(SourceKind.Stream, "x", listOf("Kitchen"))
-        assertEquals("Playing in Kitchen", configuredLine(one))
-        assertTrue(configuredLinePlaying(one))
-        assertEquals("Playing in Kitchen and Downstairs", configuredLine(row(SourceKind.Stream, "x", listOf("Kitchen", "Downstairs"))))
+        assertEquals("Playing in Kitchen", hubSourceLine(one))
+        assertTrue(hubSourceLinePlaying(one))
+        assertEquals("Playing in Kitchen and Downstairs", hubSourceLine(row(SourceKind.Stream, "x", listOf("Kitchen", "Downstairs"))))
     }
 
     @Test
@@ -159,5 +163,49 @@ class SettingsTextTest {
         assertEquals("Extensions are set in the server's configuration. This list is read-only.", EXTENSIONS_NOTE)
         assertEquals("Extensions are turned off in the hub's configuration.", EXTENSIONS_OFF)
         assertEquals("No extensions installed on the hub.", EXTENSIONS_EMPTY)
+    }
+
+    // ---- 012: kept sources ----------------------------------------------------------------------
+
+    @Test
+    fun theKeptRemovalQuestions() {
+        val playing = Confirmation.Remove("MANGORADIO", listOf("Kitchen"), kept = true)
+        assertEquals("Remove MANGORADIO?", confirmTitle(playing))
+        assertEquals(
+            "MANGORADIO is playing in Kitchen. Removing it stops playback there, and removes it for everyone who uses the hub.",
+            confirmBody(playing),
+        )
+        assertEquals("Keep playing", confirmCancelLabel(playing))
+        assertEquals("Remove", confirmLabel(playing))
+
+        val idle = Confirmation.Remove("MANGORADIO", emptyList(), kept = true)
+        assertEquals("It will be removed for everyone who uses the hub.", confirmBody(idle))
+        assertEquals("Cancel", confirmCancelLabel(idle))
+    }
+
+    @Test
+    fun everyOtherQuestionOffersToKeepPlaying() {
+        for (c in listOf(
+            Confirmation.TurnOffRoom("R", listOf("A")),
+            Confirmation.TurnOffGroup("G", listOf("A"), listOf("R")),
+            Confirmation.TurnOffSource("A", listOf("R")),
+            Confirmation.Remove("A", listOf("R")),
+        )) {
+            assertEquals("Keep playing", confirmCancelLabel(c), c.toString())
+        }
+    }
+
+    @Test
+    fun theReasonComesBeforeWherePlayingAndTheKindAndReplacesTheAddedLine() {
+        val playing = HubSourceRow("id", "n", true, SourceKind.Stream, "x", listOf("Kitchen"), CannotPlay.Other)
+        assertEquals("The hub can't play this right now", hubSourceLine(playing))
+        assertFalse(hubSourceLinePlaying(playing))
+        val idle = HubSourceRow("id", "n", true, SourceKind.Radio, null, emptyList(), CannotPlay.RadioNotRunning)
+        assertEquals("Radio isn't running on the hub", hubSourceLine(idle))
+
+        val added = AddedLine(off = true, at = AddedAt.Today("10:30"), autoRemove = true)
+        val run = RuntimeSourceRow("id", "n", false, added, SourceKind.Link)
+        assertEquals("Off · Added today 10:30 · removed when it stops", runtimeSourceLine(run))
+        assertEquals("The hub can't play this right now", runtimeSourceLine(run.copy(cannotPlay = CannotPlay.Other)))
     }
 }

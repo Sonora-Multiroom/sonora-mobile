@@ -8,12 +8,14 @@ import kotlinx.datetime.toLocalDateTime
 
 /**
  * What the Settings tabs list, decided here and nowhere else (research R3): room status,
- * group rows and the configured sources. The strings are made by `ui/settings/SettingsText.kt`.
+ * group rows and the sources by origin. The strings are made by `ui/settings/SettingsText.kt`.
  */
 data class SettingsContent(
     val rooms: List<RoomRow>,
     val groups: List<GroupRow>,
-    val configuredSources: List<ConfiguredSourceRow>,
+    /** From the hub's configuration, and those of an origin this app does not know. */
+    val configuredSources: List<HubSourceRow>,
+    val keptSources: List<HubSourceRow>,
     val runtimeSources: List<RuntimeSourceRow>,
 )
 
@@ -42,8 +44,11 @@ data class GroupRow(
     val playing: List<String>,
 )
 
-/** Deliberately without any removal field: configured sources can never be removed (FR-016). */
-data class ConfiguredSourceRow(
+/**
+ * A source the hub has by itself, configured or kept. Whether it can be removed is said by the list
+ * it is in, so a configured row never offers it.
+ */
+data class HubSourceRow(
     val id: String,
     val name: String,
     val enabled: Boolean,
@@ -51,6 +56,7 @@ data class ConfiguredSourceRow(
     val detail: String?,
     /** Where a live playback uses it; empty when idle or off, so non-empty exactly when its switch asks. */
     val playingIn: List<String>,
+    val cannotPlay: CannotPlay? = null,
 )
 
 /** A source added at run time; [added] is the line under its name. */
@@ -61,6 +67,7 @@ data class RuntimeSourceRow(
     val added: AddedLine,
     /** Only for the tile: [SourceKind.Radio] for a station, [SourceKind.Link] for anything else added at run time. */
     val kind: SourceKind,
+    val cannotPlay: CannotPlay? = null,
 )
 
 /** The parts of "Off · Added today 14:30 · removed when it stops". */
@@ -109,13 +116,14 @@ object SettingsBuilder {
             )
         }
 
-        val configured = snapshot.sources
-            .filter { it.origin != SourceOrigin.Runtime }
+        fun hubRows(vararg origins: SourceOrigin) = snapshot.sources
+            .filter { it.origin in origins }
             .sortedWith(ByName { it.name to it.id })
             .map {
-                ConfiguredSourceRow(
+                HubSourceRow(
                     it.id, it.name, it.enabled, it.kind, sourceDetail(it.kind, it.uri),
                     playingIn = if (it.enabled) sourcePlaces(it.id, snapshot) else emptyList(),
+                    cannotPlay = cannotPlay(it),
                 )
             }
 
@@ -124,9 +132,14 @@ object SettingsBuilder {
             .sortedWith(
                 compareByDescending<Source> { it.createdAt }.then(ByName { it.name to it.id }),
             )
-            .map { RuntimeSourceRow(it.id, it.name, it.enabled, addedLine(it, now, zone), if (it.kind == SourceKind.Radio) SourceKind.Radio else SourceKind.Link) }
+            .map { RuntimeSourceRow(it.id, it.name, it.enabled, addedLine(it, now, zone), if (it.kind == SourceKind.Radio) SourceKind.Radio else SourceKind.Link, cannotPlay(it)) }
 
-        return SettingsContent(rooms, groups, configured, runtime)
+        return SettingsContent(
+            rooms, groups,
+            configuredSources = hubRows(SourceOrigin.Configured, SourceOrigin.Unknown),
+            keptSources = hubRows(SourceOrigin.Kept),
+            runtimeSources = runtime,
+        )
     }
 }
 

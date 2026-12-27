@@ -31,6 +31,8 @@ data class NowPlayingUiState(
     val inFlight: Set<NowPlayingAction> = emptySet(),
     /** Null = closed. */
     val sheet: MoveSheetState? = null,
+    /** A keep request for the shown source runs, or the hub's confirmation is awaited. */
+    val keeping: Boolean = false,
     /** One-shot snackbar text. */
     val message: String? = null,
     val exit: Exit? = null,

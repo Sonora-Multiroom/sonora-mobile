@@ -4,7 +4,7 @@ A regression run of the whole app on a real phone against the real hub. Every fe
 `quickstart.md` checks only what that feature added, at the time it shipped. This script checks
 what the app does **today**, across every shipped feature, in one pass.
 
-**Covers**: `0.11.0-alpha` · **Hub API**: 0.1.38 · **Last updated**: 2026-12-18
+**Covers**: `0.12.0-alpha` · **Hub API**: 0.1.38 · **Last updated**: 2026-12-27
 
 Run it when the user asks for a "full app test", before a release, after a hub upgrade, and after
 a dependency update that touches Compose, Ktor or the generated client.
@@ -71,6 +71,8 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | `STATION` | a well-voted MP3 station that starts reliably (MANGORADIO started in 2.4 s on 2026-11-16; if it does not start take another and write which in the report), with its `uuid` from `curl "$HUB/api/radio/stations?name=<name>&limit=5"`; and a second one, `STATION2`, with a long name (`curl "$HUB/api/radio/stations?name=radio&limit=50&order=votes"`, take the longest) | RA3–RA11, RA17, RA18, R18, N21 |
 | `SLOWLINK` | `http://10.255.255.1/stream.mp3` (refused after ~10 s) | S8, S12, R19, SH10, SH11, SH19, SH20 |
 | `SHARE` | `Flickermood by Forss https://soundcloud.com/forss/flickermood`, sent as another app sends it (see the SH section). The SH rows other than SH1–SH4 need Android 10 or later; below it mark them `n/a` | SH1–SH20 |
+| `KEEP`, `KEEP2` | two radio stations that are in no source, configured or kept (check `GET /inputs?includeDisabled=true`), and are not `STATION` or `STATION2`. The run keeps them and removes them again. A kept source is seen by the whole house: agree the rows that keep one with the user, and never remove or turn off a source that was already kept when the run started | N22, N23, N25, S22, ST21–ST23 |
+| `NOPLAY` | a source the hub cannot play, made and removed by the run: `curl -X POST $HUB/api/v2/inputs -H 'Content-Type: application/json' -d '{"inputId":"fulltest-noplay","displayName":"No player","uri":"nothing://x"}'`; `GET /inputs/fulltest-noplay` reads `playable: false` | S23, S24, ST24 |
 
 ## P. Preflight
 
@@ -146,7 +148,11 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | N18 | `PAUSEABLE` playing on a room, movable; then paused with `PUT /routes/{id}/pause` | Open the card; then pause and look again | Playing: four equal columns, 64 dp buttons, "Change source…" and "Move to room…" may wrap to two lines, nothing clipped. Paused: Stop · Resume · Change source… |
 | N19 | `STREAM` on `GROUP`, `G2` off | Open the card → "Change source…" | The fixed card is `GROUP` ("Group · Playing <STREAM>"), not `G1`; with a source picked the footer says "<STREAM> will stop in <GROUP>" and "Won't play in <G2> (turned off)". Turn `G2` back on |
 | N20 | `STREAM` on `SOLO`; then `STREAM2` mixed in: `POST /routes {inputId: STREAM2, targetId: SOLO, targetType: SINGLE_OUTPUT, joinMode: "MIX"}` | Open the `STREAM2` card; then the `STREAM` card | `STREAM2` (mixed in): no "Change source…", the other buttons share the row. `STREAM` (replacing): "Change source…" as in N17. Stop `STREAM2` |
-| N21 | as R18 | Open the card | Title the station's name, subtitle "Radio" and nothing after it (no address), Stop without Pause, "Live streams can't be paused"; "Change source…" and "Move to room…" as for any live playback |
+| N21 | as R18 | Open the card | Title the station's name, subtitle "Radio" and nothing after it (no address), Stop without Pause, "Live streams can't be paused"; "Change source…" and "Move to room…" as for any live playback; "Keep station" on the art panel (a run-time station; do not tap it here) |
+| N22 | `KEEP` started on `SOLO` from the radio screen in the app | Open the card; tap "Keep station" (**User**: listen). Then Stop | "Keep station" on the art panel, level with "Live stream". After the tap "Keeping…", then "Kept"; route id and `startedAt` in `GET /routes` unchanged, no gap in the sound; the input reads `origin: STORED`. After Stop it is still in `GET /inputs` |
+| N23 | `KEEP` kept and stopped, not under "Recent" (remove it on the radio screen if it is) | Start it from "Or pick a source" on `SOLO`, open the card | "Kept" and no keep action |
+| N24 | a configured stream, the `file:` source, `LINK`, and a configured station (Kraina FM), one at a time | Open each card; then play the configured station from the radio screen (it is configured with a label) | No keep action on any of them; the configured ones show neither "Keep station" nor "Kept" |
+| N25 | `KEEP2` playing on `SOLO`, card open | `curl -X PUT $HUB/api/v2/inputs/<its id>/persistent` | "Kept" appears by itself within a refresh. Remove the source afterwards |
 
 ## S. Start Playback
 
@@ -173,6 +179,9 @@ into the report. Where the hub lacks a role, mark the rows that need it `n/a`.
 | S19 | `STREAM` on `SOLO` | Change source… open; `DELETE` the route by `curl` | The "will stop" line goes within a refresh and no "Playback on … ended" notice appears; Play starts on the idle room; Back → Rooms, still no notice |
 | S20 | `STREAM` on `SOLO` | Change source… → paste `SLOWLINK` → Play | Existing failure message, screen stays; `SOLO` falls silent (the hub stops first); Close → the old Now Playing leaves with "Playback on <SOLO> ended" on Rooms |
 | S21 | — | Paste `https://soundcloud.com/forss` (a profile, not a track) → an idle room → Play | "The hub can't play this kind of link", not cut off; screen stays, link and target kept |
+| S22 | `KEEP` played for more than 30 s from "Or pick a source", then stopped | Start Playback; radio screen; then start it from "Recent" and open the card | `KEEP` is first under "Recent" there and under "Find a radio station", and is not also listed under "Or pick a source" (a kept station that was never played that long is listed there). Started from "Recent", the hub makes a new run-time source and the card still says "Kept" |
+| S23 | `NOPLAY` made | Start Playback; tap its row | The row is dimmed with "The hub can't play this right now" and cannot be selected; its parent node is `enabled="false"` in the dump. **User**, TalkBack: announced as disabled |
+| S24 | S23, list still open | `curl -X DELETE $HUB/api/v2/inputs/fulltest-noplay` | The row leaves without any action. Make it again for ST24 |
 
 ## RA. Radio stations
 
@@ -202,7 +211,7 @@ plays in `SOLO` and `SOLO2` (two rooms in no group).
 | RA17 | `STATION2` (long name) | Select it in Start Playback; look at Play | The selected name scrolls as a marquee; unselected rows end in "…"; Play shows "Play ", the cut name and " in <room>" with the room in full |
 | RA18 | — | Type `100%` and 120 characters | `%` does not appear, the field stops at 100 characters, no error appears |
 | RA19 | radio screen open | Rotate; Home and back | Name, filters, list and position kept |
-| RA20 | a station not under "Recent" (its `uuid` from the catalogue), started by `curl` on a room | Rooms, Now Playing, "Play something", Settings → Sources | R18 and N21; in "Or pick a source" it is listed with kind "Radio"; under "Added at run time" (ST19) the stream tile and the added line; it does not enter "Recent" |
+| RA20 | a station not under "Recent" (its `uuid` from the catalogue), started by `curl` on a room | Rooms, Now Playing, "Play something", Settings → Sources | R18 and N21; in "Or pick a source" it is listed with kind "Radio"; under "Added from apps" (ST19) the stream tile and the added line; it does not enter "Recent" |
 | RA21 | — | Select a station and a room, Play, Close at once | Rooms; the playback appears, or a failure notice shows there; nothing else appears later |
 | RA22 | a station the hub cannot start (`n/a` when every one starts) | Play | Start Playback stays, the station stays selected, a temporary notice "Couldn't start <station>", no cause; not under "Recent" |
 
@@ -212,7 +221,7 @@ plays in `SOLO` and `SOLO2` (two rooms in no group).
 [scripts/full-test/flows/settings/](../../scripts/full-test/flows/settings/):
 `scripts/full-test/run.sh --device <serial> --tags settings` (gates, snapshot, Do Not Disturb and
 teardown included; Maestro CLI in `~/.maestro`). Record its JUnit result per row in the report and
-recheck failures by hand. ST17 and ST18 stay manual. When a row below changes, change its flow too.
+recheck failures by hand. The rows after ST16 stay manual. When a row below changes, change its flow too.
 
 | # | Setup (`curl`) | Do | Expect |
 |---|---|---|---|
@@ -232,10 +241,15 @@ recheck failures by hand. ST17 and ST18 stay manual. When a row below changes, c
 | ST14 | `LINK` playing | Trash → dialog → "Remove" | Dialog names the room; playback stops; row gone |
 | ST15 | — | Extensions tab | Every extension of `GET /extensions` with its badge and connection line |
 | ST16 | — | Flip a room switch and tap Rooms at once | The change lands on the hub. Put the room back |
-| ST17 | **User**: TalkBack on | A switch row, the tabs, the hub row, a trash button, a dialog | Each read once, with its state; no name read twice |
+| ST17 | **User**: TalkBack on | A switch row, the tabs, the hub row, a trash button, a dialog; on Now Playing of a run-time station the keep action, before and after using it | Each read once, with its state; no name read twice. "Keep this station, button"; "Kept" is spoken when it appears |
 | ST18 | as R10 (`G1` off while `STREAM` plays on `GROUP`) | Settings → Rooms; then Groups → turn `GROUP` off → "Keep playing" | `G1` reads "Off"; the dialog says `STREAM` is playing on `G2` only. Turn `G1` back on |
 | ST19 | `STATION` started by `curl` on a room, then another `STATION`, stopped | Sources tab | "Added from apps" lists the playing station with the stream tile and "Added today HH:mm · removed when it stops"; no kind in words on that row |
 | ST20 | — | Look under the Hub row; tap "Play from other apps"; turn one room off and on; Back | The row reads "<n> of <m> rooms and groups offered"; the screen explains the share sheet, lists rooms, then groups with their members, each with a switch; the count follows; nothing changes on the hub. A switch that is on for a turned-off room looks like any other, can be changed, and its row says "Off · not offered while off" |
+| ST21 | `KEEP` kept (N22), and any sources the hub already keeps | Sources tab | Every kept source is under "Kept on the hub", none under "From configuration"; each with a switch and a trash |
+| ST22 | `KEEP` stopped | Turn its switch off, then on | As a configured source; `enabled` follows on the hub |
+| ST23 | `KEEP` started by `curl -X POST $HUB/api/v2/routes` with its input id on `SOLO` | Tap its trash → "Keep playing"; stop the route; trash again → "Remove". Do this after S22 | First dialog names `SOLO`; "Keep playing" changes nothing. Second names no room and offers "Cancel"; after "Remove" the row leaves and `GET /inputs` no longer lists it, while "Recent" still does |
+| ST24 | `NOPLAY` made | Sources tab | Under "Added from apps", "The hub can't play this right now". Then delete it |
+| ST25 | **User**, only with their yes for this row: it changes the hub's configuration and restarts the hub, which stops everything that plays. A kept station selected in Start Playback, and one that is also under "Recent" | Turn the radio extension off and restart the hub; later turn it on and restart | The station stays selected, "Radio isn't running on the hub", Play off, without reopening; Settings says the same. Reopened, Start Playback has no "Recent" or "Find a radio station", and the station under "Recent" is in the source list with the reason. After the second restart it is still kept, can be chosen and starts, with no search |
 
 ## SH. Sharing
 
@@ -319,7 +333,8 @@ Never stop the hub for these checks unless the user offers to: it stops every pl
 ## T. Teardown
 
 1. Stop every route the run started (`DELETE /routes/{id}`), **before** touching volumes. Restore
-   renamed inputs with `PUT /inputs/{id}/display-name` `{"displayName": null}`.
+   renamed inputs with `PUT /inputs/{id}/display-name` `{"displayName": null}`. Remove the sources the run
+   kept (`KEEP`, `KEEP2`) and `fulltest-noplay` with `DELETE /inputs/{id}`; touch no other kept source.
 2. Turn every switch on "Play from other apps" back to how the run found it (note it before
    SH12), and check the hub address is `$HUB` again after SH18. Restore every output's volume and
    mute, master mute, and every output, group and input's on/off

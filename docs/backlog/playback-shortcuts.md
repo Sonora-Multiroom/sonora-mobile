@@ -10,6 +10,7 @@
   the idea of a favourite. A favourite station is a stored input with a `radiobrowser://` URI
   (HUB-041), so every client sees the same list. A shortcut stays a source-and-room pair kept on
   the phone; its *what* can point at a favourite, and it is not called *Favourites*.
+  Keeping a station from the app is [MOB-012](../../specs/012-keep-station/spec.md).
 - **Effort:** Medium. A stored list of shortcuts on the device (each with an optional volume), a
   place on the main screen to show and tap them, a way to create, edit, reorder and delete them,
   the start itself (reusing 003's requests and errors, plus the volume step), and tests.

@@ -98,6 +98,8 @@ object SonoraIcons {
     val Arrow = icon("arrow", paths = arrayOf("M4 12h14M13 6l6 6-6 6"))
     val Swap = icon("swap", paths = arrayOf("M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3"))
     val Check = icon("check", paths = arrayOf("M5 12l5 5 9-10"))
+    /** Keep this station (design/screens/NowPlayingKeep.dc.html). */
+    val Bookmark = icon("bookmark", paths = arrayOf("M6 4h12v16l-6-4-6 4z"))
 
     /** Two speaker cabinets: a group of rooms. */
     val Group = icon(

@@ -1,5 +1,7 @@
 package sonora.multiroom.mobile.ui.nowplaying
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import sonora.multiroom.mobile.domain.CardStatus
 import sonora.multiroom.mobile.domain.NowPlayingContent
 import sonora.multiroom.mobile.domain.Target
@@ -60,6 +62,7 @@ import kotlinx.coroutines.awaitCancellation
 class NowPlayingActions(
     val onBack: () -> Unit = {},
     val onStop: () -> Unit = {},
+    val onKeep: () -> Unit = {},
     val onPauseResume: () -> Unit = {},
     val onMuteToggle: () -> Unit = {},
     val onVolumeDragStart: (String) -> Unit = {},
@@ -120,6 +123,7 @@ fun NowPlayingScreen(
             actions = NowPlayingActions(
                 onBack = onBack,
                 onStop = viewModel::onStop,
+                onKeep = viewModel::onKeep,
                 onPauseResume = viewModel::onPauseResume,
                 onMuteToggle = viewModel::onMuteToggle,
                 onVolumeDragStart = viewModel::onVolumeDragStart,
@@ -216,7 +220,23 @@ private fun PlaybackView(content: NowPlayingContent.Playback, state: NowPlayingU
     val primary = if (state.stale) colors.textMuted else colors.text
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        KindPanel(content.kind, content.live, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp))
+        // The chip lies over the panel, not inside it: the panel silences everything it holds.
+        Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+            val chip = keepChipState(content.keep, state.keeping)
+            // With a chip, the badge shares its row, so that large text wraps them instead of overlapping.
+            KindPanel(content.kind, content.live && chip == null)
+            if (chip != null) {
+                FlowRow(
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (content.live) LiveBadge(Modifier.clearAndSetSemantics { }) else Spacer(Modifier)
+                    KeepChip(chip, enabled = state.controlsEnabled, onKeep = actions.onKeep)
+                }
+            }
+        }
 
         Column(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),

@@ -1,5 +1,6 @@
 package sonora.multiroom.mobile.ui
 
+import sonora.multiroom.mobile.domain.CannotPlay
 import sonora.multiroom.mobile.data.HubError
 import sonora.multiroom.mobile.domain.StartNames
 import kotlin.test.Test
@@ -389,5 +390,32 @@ class MessagesTest {
         assertEquals(StartFailure.RoomFull("Bedroom"), station(HubError.Rejected(409, null, "ROUTE_LIMIT_REACHED")))
         assertEquals(StartFailure.NoLongerOnHub("Bedroom"), station(HubError.Rejected(404, null)))
         assertEquals(StartFailure.HubUnreachable, station(HubError.Unreachable))
+    }
+
+    // ---- 012: keeping a station -----------------------------------------------------------------
+
+    @Test
+    fun aFullStoreSaysSoEverywhere() {
+        val failure = keepFailure(HubError.Rejected(409, null, "INPUT_STORE_FULL"), "Jazz")
+        assertEquals(KeepFailure.NoRoom, failure)
+        val text = "The hub has no room for more kept sources. Remove one in Settings."
+        assertEquals(text, keepFailureMessage(failure))
+        assertEquals(text, keepFailureElsewhereMessage(failure))
+    }
+
+    @Test
+    fun anyOtherFailureNamesTheStationOnlyElsewhere() {
+        for (error in listOf(HubError.Rejected(404, null), HubError.Rejected(409, null, "OTHER"), HubError.Unreachable, HubError.Unexpected)) {
+            val failure = keepFailure(error, "Jazz")
+            assertEquals(KeepFailure.CouldNotKeep("Jazz"), failure, error.toString())
+            assertEquals("Couldn't keep this station", keepFailureMessage(failure))
+            assertEquals("Couldn't keep Jazz", keepFailureElsewhereMessage(failure))
+        }
+    }
+
+    @Test
+    fun whyASourceCannotPlay() {
+        assertEquals("Radio isn't running on the hub", cannotPlayText(CannotPlay.RadioNotRunning))
+        assertEquals("The hub can't play this right now", cannotPlayText(CannotPlay.Other))
     }
 }

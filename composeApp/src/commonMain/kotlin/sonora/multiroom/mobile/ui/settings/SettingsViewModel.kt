@@ -132,12 +132,15 @@ class SettingsViewModel(
             val p = pending[ItemKey(kind, id)]
             return Item(row, shownEnabled = p?.value ?: enabled, inFlight = p?.phase == Phase.InFlight)
         }
+        fun <R> removable(id: String, item: Item<R>) = item.copy(removing = id in removing)
         return SettingsLists(
             rooms = content.rooms.map { item(ItemKind.Room, it.id, it.enabled, it) },
             groups = content.groups.map { item(ItemKind.Group, it.id, it.enabled, it) },
             configuredSources = content.configuredSources.map { item(ItemKind.Source, it.id, it.enabled, it) },
+            keptSources = content.keptSources.filter { it.id !in removed }
+                .map { removable(it.id, item(ItemKind.Source, it.id, it.enabled, it)) },
             runtimeSources = content.runtimeSources.filter { it.id !in removed }
-                .map { Item(it, shownEnabled = it.enabled, inFlight = false, removing = it.id in removing) },
+                .map { removable(it.id, Item(it, shownEnabled = it.enabled, inFlight = false)) },
         )
     }
 

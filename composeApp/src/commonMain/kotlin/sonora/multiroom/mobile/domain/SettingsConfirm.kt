@@ -17,8 +17,11 @@ sealed interface Confirmation {
     /** [where] names the rooms or groups whose playback of the source would stop. */
     data class TurnOffSource(val source: String, val where: List<String>) : Confirmation
 
-    /** [where] names the rooms or groups whose playback of the source would stop. */
-    data class Remove(val source: String, val where: List<String>) : Confirmation
+    /**
+     * [where] names the rooms or groups whose playback of the source would stop. A [kept] source is
+     * removed for everyone, so its question is asked even when [where] is empty.
+     */
+    data class Remove(val source: String, val where: List<String>, val kept: Boolean = false) : Confirmation
 }
 
 /**
@@ -59,13 +62,14 @@ fun turnOffConfirmation(key: ItemKey, snapshot: HubSnapshot): Confirmation? {
 }
 
 /**
- * Removing a runtime source stops what plays from it (the hub does that), so it asks when a live
- * route uses it, naming where (research R4). Null: remove at once.
+ * Removing a source stops what plays from it (the hub does that), so it asks when a live route uses
+ * it, naming where (research R4). A kept source asks even when idle. Null: remove at once.
  */
 fun removeConfirmation(sourceId: String, snapshot: HubSnapshot): Confirmation.Remove? {
     val source = snapshot.sources.firstOrNull { it.id == sourceId } ?: return null
     val where = sourcePlaces(sourceId, snapshot)
-    return if (where.isEmpty()) null else Confirmation.Remove(source.name, where)
+    val kept = source.origin == SourceOrigin.Kept
+    return if (where.isEmpty() && !kept) null else Confirmation.Remove(source.name, where, kept)
 }
 
 /**

@@ -93,6 +93,13 @@ private const val STATION_SCHEME = "radiobrowser://"
 fun isStationAddress(uri: String?): Boolean =
     uri?.trim().orEmpty().startsWith(STATION_SCHEME, ignoreCase = true)
 
+/**
+ * Which station an address names: what follows the scheme, without a label after `#` (configured
+ * addresses may carry one). Null when it is not a station address or names none.
+ */
+fun stationId(uri: String?): String? =
+    if (!isStationAddress(uri)) null
+    else uri!!.trim().substring(STATION_SCHEME.length).substringBefore('#').trim().lowercase().ifEmpty { null }
+
 /** Both are station addresses and name the same station. Whichever input carries it. */
-fun sameStation(a: String?, b: String?): Boolean =
-    isStationAddress(a) && isStationAddress(b) && a!!.trim().equals(b!!.trim(), ignoreCase = true)
+fun sameStation(a: String?, b: String?): Boolean = stationId(a)?.let { it == stationId(b) } ?: false

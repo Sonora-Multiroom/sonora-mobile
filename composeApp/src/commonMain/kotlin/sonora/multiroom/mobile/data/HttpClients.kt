@@ -44,6 +44,9 @@ internal const val LINK_TIMEOUT_MILLIS = 30_000L
  */
 internal const val RADIO_TIMEOUT_MILLIS = 6000L
 
+/** A request that writes the hub's store: the hub gives the write up to 5 s before it answers. */
+internal const val STORE_TIMEOUT_MILLIS = 6000L
+
 /** No retries (the poll loop is the retry) and no auth; status codes are mapped explicitly. */
 fun createHubHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
     expectSuccess = false

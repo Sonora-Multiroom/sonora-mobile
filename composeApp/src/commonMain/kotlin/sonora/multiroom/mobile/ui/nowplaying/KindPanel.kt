@@ -56,17 +56,19 @@ fun KindPanel(kind: SourceKind, live: Boolean, modifier: Modifier = Modifier) {
         Box(Modifier.size(92.dp).background(disc, CircleShape), contentAlignment = Alignment.Center) {
             Icon(iconForKind(kind), contentDescription = null, tint = onDisc, modifier = Modifier.size(42.dp))
         }
-        if (live) {
-            Text(
-                "LIVE STREAM",
-                style = SonoraTheme.type.label12.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.88.sp),
-                color = colors.warningText,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = 16.dp)
-                    .background(colors.badgeScrim, SonoraTheme.shapes.chip)
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-            )
-        }
+        if (live) LiveBadge(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp))
     }
+}
+
+@Composable
+fun LiveBadge(modifier: Modifier = Modifier) {
+    val colors = SonoraTheme.colors
+    Text(
+        "LIVE STREAM",
+        style = SonoraTheme.type.label12.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.88.sp),
+        color = colors.warningText,
+        modifier = modifier
+            .background(colors.badgeScrim, SonoraTheme.shapes.chip)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    )
 }

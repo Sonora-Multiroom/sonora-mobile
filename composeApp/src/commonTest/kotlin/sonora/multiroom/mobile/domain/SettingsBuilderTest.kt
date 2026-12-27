@@ -179,10 +179,10 @@ class SettingsBuilderTest {
             ),
         )
         val rows = build(s).configuredSources.associateBy { it.id }
-        assertEquals(ConfiguredSourceRow("s", "Radio", true, SourceKind.Stream, "stream.radioparadise.com", playingIn = emptyList()), rows["s"])
-        assertEquals(ConfiguredSourceRow("f", "File", true, SourceKind.File, "morning.flac", playingIn = emptyList()), rows["f"])
-        assertEquals(ConfiguredSourceRow("l", "Line", true, SourceKind.LineIn, "plughw:CARD=X,DEV=0", playingIn = emptyList()), rows["l"])
-        assertEquals(ConfiguredSourceRow("n", "NoUri", true, SourceKind.LineIn, null, playingIn = emptyList()), rows["n"])
+        assertEquals(HubSourceRow("s", "Radio", true, SourceKind.Stream, "stream.radioparadise.com", playingIn = emptyList()), rows["s"])
+        assertEquals(HubSourceRow("f", "File", true, SourceKind.File, "morning.flac", playingIn = emptyList()), rows["f"])
+        assertEquals(HubSourceRow("l", "Line", true, SourceKind.LineIn, "plughw:CARD=X,DEV=0", playingIn = emptyList()), rows["l"])
+        assertEquals(HubSourceRow("n", "NoUri", true, SourceKind.LineIn, null, playingIn = emptyList()), rows["n"])
     }
 
     // ---- Where a configured source plays -------------------------------------------------------
@@ -231,7 +231,7 @@ class SettingsBuilderTest {
 
     @Test
     fun aConfiguredUnusedSourceNeverOffersRemoval() {
-        // ConfiguredSourceRow has no removal field at all (FR-016): even an unused configured
+        // HubSourceRow has no removal field at all (FR-016): even an unused configured
         // source is only ever a switch.
         val s = snapshot(sources = listOf(source("c", "Idle one")))
         val content = build(s)
@@ -315,5 +315,66 @@ class SettingsBuilderTest {
         val kinds = build(s).runtimeSources.associate { it.id to it.kind }
         assertEquals(SourceKind.Link, kinds.getValue("link"))
         assertEquals(SourceKind.Radio, kinds.getValue("station"))
+    }
+
+    // ---- 012: kept sources ----------------------------------------------------------------------
+
+    @Test
+    fun configuredKeptRuntimeAndUnknownSourcesAreEachListedOnce() {
+        val s = snapshot(
+            sources = listOf(
+                source("c", "Configured"),
+                source("k", "Kept", SourceOrigin.Kept),
+                source("r", "Link", SourceOrigin.Runtime),
+                source("u", "Unknown", SourceOrigin.Unknown),
+            ),
+        )
+        val content = build(s)
+        assertEquals(listOf("c", "u"), content.configuredSources.map { it.id })
+        assertEquals(listOf("k"), content.keptSources.map { it.id })
+        assertEquals(listOf("r"), content.runtimeSources.map { it.id })
+    }
+
+    @Test
+    fun keptRowsAreSortedAndReadAsConfiguredOnesDo() {
+        val s = snapshot(
+            rooms = listOf(room("a", "Kitchen")),
+            routes = listOf(route("x", "p", Target.Room("a")), route("y", "o", Target.Room("a"))),
+            sources = listOf(
+                source("z", "zulu", SourceOrigin.Kept, "radiobrowser://u1"),
+                source("p", "Alpha", SourceOrigin.Kept, "http://stream.example/s"),
+                source("o", "Mike", SourceOrigin.Kept, "http://m.example/s", enabled = false),
+            ),
+        )
+        assertEquals(
+            listOf(
+                HubSourceRow("p", "Alpha", true, SourceKind.Stream, "stream.example", listOf("Kitchen")),
+                HubSourceRow("o", "Mike", false, SourceKind.Stream, "m.example", emptyList()),
+                HubSourceRow("z", "zulu", true, SourceKind.Radio, null, emptyList()),
+            ),
+            build(s).keptSources,
+        )
+    }
+
+    @Test
+    fun noKeptSourceGivesAnEmptyList() =
+        assertTrue(build(snapshot(sources = listOf(radio))).keptSources.isEmpty())
+
+    @Test
+    fun allThreeKindsOfRowSayWhyASourceCannotPlayAlsoWhenTurnedOff() {
+        for (enabled in listOf(true, false)) {
+            val content = build(
+                snapshot(
+                    sources = listOf(
+                        source("c", "C", enabled = enabled),
+                        source("k", "K", SourceOrigin.Kept, "radiobrowser://u1", enabled = enabled),
+                        source("r", "R", SourceOrigin.Runtime, enabled = enabled),
+                    ).map { it.copy(playable = false) },
+                ),
+            )
+            assertEquals(CannotPlay.Other, content.configuredSources.single().cannotPlay)
+            assertEquals(CannotPlay.RadioNotRunning, content.keptSources.single().cannotPlay)
+            assertEquals(CannotPlay.Other, content.runtimeSources.single().cannotPlay)
+        }
     }
 }

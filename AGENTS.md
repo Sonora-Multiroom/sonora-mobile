@@ -38,7 +38,10 @@ composeApp/
                                        #   Radio (MOB-009): RadioAvailability (does the hub offer
                                        #   radio, asked when Start Playback opens), StationPicker
                                        #   (hands a chosen station back), RecentStationTracker
-                                       #   (a station listened to for 30 s becomes "recent").
+                                       #   (a station listened to for 30 s becomes "recent",
+                                       #   whether started from the radio screen or a source
+                                       #   list), StationKeeper (MOB-012: "Keep station"
+                                       #   requests that outlive Now Playing).
                                        #   Sharing (MOB-011): ShareCoordinator (acts on what another
                                        #   app shares; never holds the session), ShareTargetSync
                                        #   (publishes the share sheet's rooms and groups),
@@ -185,6 +188,8 @@ Record the build (CI build number and commit), the device and each row's evidenc
   hub cannot offer the stream, or its messages do not arrive (the request is answered but no first
   message comes within 3 s), and try the stream again later; in the background keep no connection and
   make no requests.
+- The three requests that write the hub's store (keep, turn a source on or off, remove one) wait
+  6 s for the answer, because the hub gives a store write up to 5 s.
 - What each API version changed, and what the app did about it, is in
   [docs/hub-api-history.md](docs/hub-api-history.md). Add an entry there when the contract is
   refreshed; keep only present-tense rules in this file.
@@ -216,10 +221,11 @@ Record the build (CI build number and commit), the device and each row's evidenc
 | Start playback (link) | `POST /api/v2/play` `{uri, targetId, targetType, displayName?, volume?}` |
 | Start playback (configured source) | `POST /api/v2/routes` `{inputId, targetId, targetType}` |
 | Move to room | `POST /api/v2/routes/{routeId}/transfer` `{targetId, targetType}`, only when `transferable` and the route is Playing (never while Paused: the hub's behaviour is unchecked). Since API 0.1.22 the response is the same route with the same `routeId`; before 0.1.22 it was a new route. Follow the returned id either way |
+| Now Playing (MOB-012) | `PUT /api/v2/inputs/{id}/persistent` ("Keep station", no body) |
 | Radio (MOB-009) | `GET /api/radio/stations` (search, 50 per page, never past offset 10,000), `/countries`, `/languages`, `/tags`: the four read-only radio requests, on a 6 s client because the hub bounds them at 5 s. A station is started by `POST /api/v2/play` with the station's `radiobrowser://<uuid>` address. Never `GET /api/radio/stations/{uuid}` |
 | Share from another app (MOB-011) | A direct share to an idle room or group: the Rooms reads, then `POST /api/v2/play`. A share to the app itself and a launcher entry only open Start Playback |
 | Play from other apps (MOB-011) | None of its own: it lists what the Rooms reads returned, and the choice stays on the phone |
-| Settings | `PUT /api/v2/{outputs,groups,inputs}/{id}/enabled` `{enabled}`, `DELETE /api/v2/inputs/{id}`, `GET /api/v2/extensions` (every 2.5 s while the Extensions tab is open, because the stream does not carry extension states, and when Start Playback opens, to know whether the hub offers radio), `GET /api/v2/outputs?includeDisabled=true` (the "Test connection" check of a drafted hub address) |
+| Settings | `PUT /api/v2/{outputs,groups,inputs}/{id}/enabled` `{enabled}`, `DELETE /api/v2/inputs/{id}` (run-time and kept sources), `GET /api/v2/extensions` (every 2.5 s while the Extensions tab is open, because the stream does not carry extension states, and when Start Playback opens, to know whether the hub offers radio), `GET /api/v2/outputs?includeDisabled=true` (the "Test connection" check of a drafted hub address) |
 
 `targetType` is `SINGLE_OUTPUT` or `OUTPUT_GROUP`.
 
@@ -245,8 +251,12 @@ Record the build (CI build number and commit), the device and each row's evidenc
 - Master mute is a layer above each output's own mute: it never changes an output's `muted`, and
   turning it off restores each output's own mute.
 - `OutputResponse.available = false` means hardware not connected.
-- Inputs with `source = EPHEMERAL` were added at runtime (links played, DLNA); `STATIC` come from
-  configuration. Only ephemeral ones get a delete action.
+- An input's `origin` says where it comes from: `CONFIGURATION`, `STORED` (kept: the hub saves it,
+  so it survives a restart) or `RUNTIME` (links played, DLNA). Only run-time and kept ones can be
+  removed. The old `source` field (`STATIC`/`EPHEMERAL`) is read only for a hub that sends neither
+  `origin` nor `playable`; it calls a kept source `STATIC`.
+- `playable = false` means the hub cannot play the source now; show why in the app's own words,
+  never `unplayableReason`. For a kept source the hub decides this once per run.
 - There is **no "kind" field** on inputs (stream / line-in / file). Infer it from `uri`
   (`http(s)` → stream, `file:` or a path → file, otherwise line-in) and keep that in one function.
 - The hub does not persist routes: after a hub restart nothing plays. To test recovery from an
@@ -317,6 +327,9 @@ Agreed details — keep them:
   Rooms cards show the status "Live stream". Non-stream sources (e.g. line-in) are never labelled
   live.
 - A radio station is the kind **"Radio"** (an input whose address is `radiobrowser://…`), drawn like a stream; it is live and cannot be paused. Start Playback's Play button reads "Play <station> in <room>" with the station name in full; a chosen station is shown with a marquee name.
+- Now Playing offers **"Keep station"** on the art panel for a run-time station that no configured
+  or kept source carries, and shows "Kept" only once the hub's state does. Removal stays in Settings,
+  where removing a kept source always asks.
 - The transfer action is labelled **"Move to room…"**.
 - The change-source action is labelled **"Change source…"**; it opens Start Playback for the
   playback's own room or group, with no target picker.

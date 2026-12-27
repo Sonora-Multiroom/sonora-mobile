@@ -30,13 +30,14 @@ import androidx.compose.ui.window.DialogProperties
 
 /**
  * The turn-off / remove dialog (UI contract "Confirmation dialog"). Back and a tap outside call
- * [onDismiss], which is the same as "Keep playing". The window's dim is the platform's.
+ * [onDismiss], which is the same as the cancel button. The window's dim is the platform's.
  */
 @Composable
 fun ConfirmDialog(
     title: String,
     body: String,
     confirmLabel: String,
+    cancelLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -69,7 +70,7 @@ fun ConfirmDialog(
                 modifier = Modifier.padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                DialogButton("Keep playing", colors.text, colors.surfaceRaised, onDismiss, Modifier.weight(1f))
+                DialogButton(cancelLabel, colors.text, colors.surfaceRaised, onDismiss, Modifier.weight(1f))
                 DialogButton(confirmLabel, colors.onDanger, colors.danger, onConfirm, Modifier.weight(1f))
             }
         }

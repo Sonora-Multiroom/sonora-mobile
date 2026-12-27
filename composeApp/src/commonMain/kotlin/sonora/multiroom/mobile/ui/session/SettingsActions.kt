@@ -136,7 +136,7 @@ class SettingsActions(
     }
 
     /**
-     * Removes a runtime source. Success, or a 404 (already gone), hides the row at once; the id
+     * Removes a run-time or kept source. Success, or a 404 (already gone), hides the row at once; the id
      * stays hidden until a refresh that started after the answer no longer lists it, so an older
      * snapshot cannot bring the row back (FR-018).
      */

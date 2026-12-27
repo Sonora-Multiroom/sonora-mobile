@@ -301,4 +301,46 @@ class KtorHubRepositorySnapshotTest {
             assertEquals(null, routeFrom(extra).startedAt, extra)
         }
     }
+
+    // ---- 012: origin and playable --------------------------------------------------------------
+
+    private suspend fun originOf(fields: String, uri: String = "http://x"): Source =
+        snapshotOf(Hub(inputs = """[{"inputId":"x","displayName":"X","uri":"$uri"$fields}]""")).sources.single()
+
+    @Test
+    fun theOriginIsReadFromOriginWithSourceOnlyForAnOlderHub() = runTest {
+        data class Row(val fields: String, val origin: SourceOrigin, val canBeKept: Boolean)
+        val rows = listOf(
+            Row(""","origin":"CONFIGURATION","playable":true,"source":"STATIC"""", SourceOrigin.Configured, false),
+            Row(""","origin":"CONFIGURATION"""", SourceOrigin.Configured, false),
+            Row(""","origin":"STORED","playable":true,"source":"STATIC"""", SourceOrigin.Kept, false),
+            Row(""","origin":"STORED","source":"STATIC"""", SourceOrigin.Kept, false),
+            Row(""","origin":"RUNTIME","playable":true,"source":"EPHEMERAL"""", SourceOrigin.Runtime, true),
+            Row(""","origin":"RUNTIME"""", SourceOrigin.Runtime, true),
+            // An origin this app does not know, on a hub new enough to send `playable`.
+            Row(""","origin":"CLOUD","playable":true,"source":"EPHEMERAL"""", SourceOrigin.Unknown, false),
+            Row(""","playable":false,"source":"STATIC"""", SourceOrigin.Unknown, false),
+            Row(""","source":"STATIC"""", SourceOrigin.Configured, false),
+            Row(""","source":"EPHEMERAL"""", SourceOrigin.Runtime, false),
+            Row("", SourceOrigin.Unknown, false),
+        )
+        for (row in rows) {
+            val source = originOf(row.fields)
+            assertEquals(row.origin, source.origin, row.fields)
+            assertEquals(row.canBeKept, source.canBeKept, row.fields)
+        }
+    }
+
+    @Test
+    fun anAbsentPlayableMeansTrue() = runTest {
+        assertEquals(true, originOf("").playable)
+        assertEquals(true, originOf(""","playable":true""").playable)
+        assertEquals(false, originOf(""","playable":false,"unplayableReason":"no player"""").playable)
+    }
+
+    @Test
+    fun aKeptSourceIsDrawnByItsAddress() = runTest {
+        assertEquals(SourceKind.Stream, originOf(""","origin":"STORED","playable":true""").kind)
+        assertEquals(SourceKind.Radio, originOf(""","origin":"STORED","playable":true""", "radiobrowser://u1").kind)
+    }
 }

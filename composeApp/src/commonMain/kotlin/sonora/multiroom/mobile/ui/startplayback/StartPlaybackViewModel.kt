@@ -19,6 +19,7 @@ import sonora.multiroom.mobile.domain.Station
 import sonora.multiroom.mobile.domain.hideListedStations
 import sonora.multiroom.mobile.domain.radioRows
 import sonora.multiroom.mobile.domain.stationDisplayName
+import sonora.multiroom.mobile.domain.stationsCannotPlay
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
@@ -193,6 +194,8 @@ class StartPlaybackViewModel(
     /** New content: prune what vanished, apply the opening preselection once, refresh derived fields. */
     private fun rebuild(content: StartPlaybackContent) {
         baseContent = content
+        // Dropped for good, as under an offer that is gone.
+        if (stationsCannotPlay()) clearStation()
         val fixed = fixedTarget?.let { t ->
             snapshot?.let { FixedTarget.of(it, t, savedState.get<String>(FIXED_NAME_KEY)) }
                 ?.also { savedState[FIXED_NAME_KEY] = it.name }
@@ -219,19 +222,24 @@ class StartPlaybackViewModel(
         else -> (checkLink(s.linkText) as? LinkCheck.Valid)?.let { StartWhat.Link(it.uri) }
     }
 
+    private fun stationsCannotPlay() = snapshot?.let { stationsCannotPlay(it.sources) } == true
+
     /** Fields that follow from the others: the Play label, the consequence, whether Play can be tapped. */
     private fun derive(s: StartPlaybackUiState): StartPlaybackUiState {
-        // A chosen station counts only while the hub offers radio; everything below reads this one value.
-        val station = rawStation?.takeIf { offer == RadioOffer.Offered }
+        // A chosen station counts only while the hub offers radio and can play stations; everything below
+        // reads these two values.
+        val radioOffered = offer == RadioOffer.Offered && !stationsCannotPlay()
+        val station = rawStation?.takeIf { radioOffered }
         val pendingElsewhere = other?.let(::otherStartOf)
         val rows = radioRows(
-            offer == RadioOffer.Offered, recent,
+            radioOffered, recent,
             if (pendingElsewhere != null) pendingElsewhere.station else station,
         )
         val shownSourceId = if (pendingElsewhere != null) pendingElsewhere.sourceId else s.selectedSourceId
         val content = baseContent?.let { it.copy(sources = hideListedStations(it.sources, rows, shownSourceId)) }
         val what = whatOf(s, station)
-        val sourceName = content?.sources?.firstOrNull { it.id == s.selectedSourceId }?.name
+        val source = content?.sources?.firstOrNull { it.id == s.selectedSourceId }
+        val sourceName = source?.name
         val targetName = if (fixedTarget != null) s.fixed?.takeIf { it.unusable == null }?.name
         else content?.targets?.firstOrNull { it.target == s.selectedTarget }?.name
         val hasWhat = if (what is StartWhat.Source) sourceName != null else what != null
@@ -245,7 +253,8 @@ class StartPlaybackViewModel(
             else -> PlayLabel.Play
         }
         // What the screen's own choices would stop is not what is on screen while another start runs.
-        val consequence = snapshot?.takeIf { ready && pendingElsewhere == null }
+        val cannotPlay = source?.cannotPlay?.takeIf { pendingElsewhere == null }
+        val consequence = snapshot?.takeIf { ready && pendingElsewhere == null && cannotPlay == null }
             ?.let { StartConsequence.of(it, what!!, s.selectedTarget!!) }
         return s.copy(
             content = content,
@@ -253,9 +262,10 @@ class StartPlaybackViewModel(
             radio = rows,
             playLabel = label,
             // A start the hub would refuse as "already playing" is not offered.
-            playEnabled = ready && !busy && s.connection == Connection.Live &&
+            playEnabled = ready && !busy && cannotPlay == null && s.connection == Connection.Live &&
                 consequence?.line !is ConsequenceLine.AlreadyPlaying,
             consequence = consequence,
+            cannotPlay = cannotPlay,
             otherStart = pendingElsewhere,
         )
     }
@@ -281,7 +291,8 @@ class StartPlaybackViewModel(
 
     fun onSelectSource(id: String) {
         _state.update { current ->
-            if (current.locked || current.content?.sources?.any { it.id == id } != true) return@update current
+            val option = current.content?.sources?.firstOrNull { it.id == id }
+            if (current.locked || option == null || option.cannotPlay != null) return@update current
             // At most one selection: a source clears the link (FR-005).
             forgetShareMessage()
             clearStation()
