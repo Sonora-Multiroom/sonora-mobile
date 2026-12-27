@@ -6,6 +6,27 @@ User-facing changes to the Sonora Multiroom mobile app, one entry per feature. T
 the feature's spec folder and pull request. Repository-only changes (documentation, CI, tooling)
 are listed under "Development" when they affect contributors.
 
+## [0.12.0-alpha] - Unreleased
+
+Keep a radio station on the hub, so that it is still there after a restart
+([spec](specs/012-keep-station/), pull request to follow).
+
+### Added
+
+- "Keep station" on Now Playing while a radio station plays. A kept station is in the list of sources
+  for everyone in the house.
+- "Kept on the hub" in Settings → Sources, where a kept source can be turned off or removed.
+- A source that the hub cannot play says why, in Start Playback and in Settings, and cannot be
+  started.
+
+### Changed
+
+- A station started from the list of sources now counts for "Recent".
+
+### Fixed
+
+- Sources kept on the hub were listed as coming from its configuration, with no way to remove them.
+
 ## [0.11.0-alpha] - Unreleased
 
 Share a link from another app and play it in a room ([spec](specs/011-share-link-to-room/), pull

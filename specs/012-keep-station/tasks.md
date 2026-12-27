@@ -100,14 +100,14 @@ only Phase 2 and US1's rows.
 
 ## Phase 6: Polish
 
-- [ ] T041 [P] Update `AGENTS.md`:
+- [X] T041 [P] Update `AGENTS.md`:
   - "Project layout": `StationKeeper` in `ui/session/`; `RecentStationTracker` also counts station sources started from a list;
   - "Endpoints per screen": Now Playing's `PUT /api/v2/inputs/{id}/persistent`; removal in Settings covers kept sources;
   - "API": the three requests that write the hub's store wait 6 s;
   - "Domain rules": replace the `source = EPHEMERAL` rule with `origin` (`source` only for older hubs; run-time and kept sources can be removed), and add that `playable` is decided once per hub run for a kept source;
   - "Agreed details": the "Keep station" chip, and that removing a kept source always asks.
-- [ ] T042 [P] Add `## [0.12.0-alpha] - Unreleased` to `CHANGELOG.md`, with a link to `specs/012-keep-station/`: keep the playing station; "Kept on the hub" in Settings, with removal; a source that cannot play says so; stations started from the source list count for "Recent"
-- [ ] T043 [P] In `docs/hub-api-history.md` say what the app adopted of 0.1.35 since 0.12.0-alpha, and that `INPUT_ID_TAKEN` and `unplayableReason` are not used. Delete `docs/backlog/keep-a-station.md` and its row in `docs/backlog/INDEX.md`; point the links in `docs/backlog/playback-shortcuts.md`, `docs/backlog/source-start-link-reasons.md` and the Input line of `specs/012-keep-station/spec.md` to the spec or drop them
+- [X] T042 [P] Add `## [0.12.0-alpha] - Unreleased` to `CHANGELOG.md`, with a link to `specs/012-keep-station/`: keep the playing station; "Kept on the hub" in Settings, with removal; a source that cannot play says so; stations started from the source list count for "Recent"
+- [X] T043 [P] In `docs/hub-api-history.md` say what the app adopted of 0.1.35 since 0.12.0-alpha, and that `INPUT_ID_TAKEN` and `unplayableReason` are not used. Delete `docs/backlog/keep-a-station.md` and its row in `docs/backlog/INDEX.md`; point the links in `docs/backlog/playback-shortcuts.md`, `docs/backlog/source-start-link-reasons.md` and the Input line of `specs/012-keep-station/spec.md` to the spec or drop them
 - [ ] T044 Run `./gradlew :androidApp:assembleDebug :composeApp:testAndroidHostTest :composeApp:allTests :composeApp:check`, read its own exit code, and fix what fails. Run it again after any later code change
 - [ ] T045 (local) Run [quickstart.md](quickstart.md) §2 on the POCO against the real hub, following AGENTS.md "On-device verification". Agree rows 2–10 with the user first, and ask for row 14 by name. Record the build, device and evidence per row in `specs/012-keep-station/verification.md`, and check afterwards that the hub's inputs and volumes are as before
 - [ ] T046 Update `docs/testing/full-app-test.md` for this feature, as its "Keeping this script current" says:

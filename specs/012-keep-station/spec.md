@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "@docs/backlog/keep-a-station.md": the hub can keep a source across
+**Input**: User description: the backlog item "keep a station": the hub can keep a source across
 restarts and says when one cannot play (HUB-041, API 0.1.35). The app should show kept sources as
 such, let the user keep the station that is playing, and show a source that cannot play before the
 user tries to start it.

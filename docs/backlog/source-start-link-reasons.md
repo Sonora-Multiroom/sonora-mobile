@@ -4,7 +4,7 @@
 - **Origin:** the review of [play-failure-reason](../../specs/tiny/play-failure-reason.md), which gives
   the link reasons to pasted links only.
 - **Depends on:** nothing.
-- **Related:** [keep-a-station.md](keep-a-station.md) marks a source that cannot play before a start.
+- **Related:** [MOB-012](../../specs/012-keep-station/spec.md) marks a source that cannot play before a start.
 - **Effort:** Small.
 
 ## Problem
