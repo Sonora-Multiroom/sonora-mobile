@@ -80,4 +80,24 @@ class SourceKindTest {
     }
 
     @Test fun theKindIsLabelledRadio() = assertEquals("Radio", kindLabel(SourceKind.Radio))
+
+    // ---- Station identity (MOB-012) --------------------------------------------------------------
+
+    @Test
+    fun aStationIdIsTheAddressWithoutSchemeAndLabelInLowerCase() {
+        assertEquals("abc", stationId(" RadioBrowser://ABC#djfm "))
+        assertEquals("abc", stationId("radiobrowser://abc"))
+        for (uri in listOf("radiobrowser://#x", "radiobrowser://", "radiobrowser:// #x", "http://x", null)) {
+            assertEquals(null, stationId(uri), uri.toString())
+        }
+    }
+
+    @Test
+    fun aLabelDoesNotMakeAnotherStation() {
+        assertTrue(sameStation("radiobrowser://ABC#djfm", "radiobrowser://abc"))
+        assertTrue(sameStation("radiobrowser://abc#x", "radiobrowser://abc#y"))
+        assertFalse(sameStation("radiobrowser://abc", "radiobrowser://abd"))
+        assertFalse(sameStation("radiobrowser://#x", "radiobrowser://#x"))
+        assertFalse(sameStation("http://x", "http://x"))
+    }
 }

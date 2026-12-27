@@ -256,4 +256,10 @@ class RadioTest {
         val later = pending(playingSince = now - 40_000)
         assertEquals(RecentVerdict.Recent, judgeRecent(later, playing(startedAt = now - 1_000), now))
     }
+
+    @Test
+    fun anInputWhoseAddressHasALabelIsTheSameStation() {
+        val verdict = judgeRecent(pending(), playing(input = "radiobrowser://U1#djfm"), now)
+        assertTrue(verdict is RecentVerdict.Wait)
+    }
 }

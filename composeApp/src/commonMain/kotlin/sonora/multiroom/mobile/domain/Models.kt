@@ -18,7 +18,8 @@ data class Group(
     val enabled: Boolean,
 )
 
-enum class SourceOrigin { Configured, Runtime, Unknown }
+/** [Kept] is a run-time source the hub saves itself, so it survives a restart (HUB-041). */
+enum class SourceOrigin { Configured, Kept, Runtime, Unknown }
 
 enum class SourceKind { Stream, LineIn, File, Link, Radio }
 
@@ -42,6 +43,10 @@ data class Source(
     val autoRemove: Boolean = false,
     /** When the hub added a runtime source; null when it did not say or the value was unreadable. */
     val createdAt: kotlin.time.Instant? = null,
+    /** The hub itself said this is a run-time source, so it can keep it (HUB-041). */
+    val canBeKept: Boolean = false,
+    /** False when the hub says it cannot play this source now; true when it does not say. */
+    val playable: Boolean = true,
 )
 
 sealed interface Target {

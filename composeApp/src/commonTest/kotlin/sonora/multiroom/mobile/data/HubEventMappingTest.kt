@@ -90,4 +90,14 @@ class HubEventMappingTest {
         assertIs<HubChange.RouteUpdated>(updated)
         assertEquals("r", updated.route.id)
     }
+
+    @Test
+    fun aPromotionArrivesAsAKeptSource() {
+        val change = toHubChange(
+            "input.updated",
+            """{"inputId":"x","displayName":"X","uri":"radiobrowser://u1","source":"STATIC","origin":"STORED","playable":true}""",
+        )
+        assertIs<HubChange.SourceUpdated>(change)
+        assertEquals(sonora.multiroom.mobile.domain.SourceOrigin.Kept, change.source.origin)
+    }
 }

@@ -63,11 +63,7 @@ internal fun GroupResponse.toGroup(): Group? {
 
 internal fun InputResponse.toSource(): Source? {
     val id = inputId.idOrNull() ?: return null
-    val origin = when (source) {
-        InputResponse.Source.STATIC -> SourceOrigin.Configured
-        InputResponse.Source.EPHEMERAL -> SourceOrigin.Runtime
-        null -> SourceOrigin.Unknown
-    }
+    val origin = sourceOrigin()
     return Source(
         id = id,
         name = displayName.idOrNull() ?: id,
@@ -86,7 +82,25 @@ internal fun InputResponse.toSource(): Source? {
         autoRemove = autoRemove ?: false,
         // A date the app cannot read is "undated", never a failed refresh (research R10).
         createdAt = createdAt?.takeIf { it.isNotBlank() }?.let { runCatching { Instant.parse(it) }.getOrNull() },
+        canBeKept = this.origin == InputResponse.Origin.RUNTIME,
+        playable = playable ?: true,
     )
+}
+
+/**
+ * `origin` came with `playable` (API 0.1.35). An origin this app does not know is coerced to null,
+ * so `playable` is what tells it from an older hub, which only says `source`.
+ */
+private fun InputResponse.sourceOrigin(): SourceOrigin = when (origin) {
+    InputResponse.Origin.CONFIGURATION -> SourceOrigin.Configured
+    InputResponse.Origin.STORED -> SourceOrigin.Kept
+    InputResponse.Origin.RUNTIME -> SourceOrigin.Runtime
+    null -> when {
+        playable != null -> SourceOrigin.Unknown
+        source == InputResponse.Source.STATIC -> SourceOrigin.Configured
+        source == InputResponse.Source.EPHEMERAL -> SourceOrigin.Runtime
+        else -> SourceOrigin.Unknown
+    }
 }
 
 internal fun RouteResponse.toRoute(): Route? {

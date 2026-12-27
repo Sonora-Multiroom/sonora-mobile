@@ -18,14 +18,14 @@ only Phase 2 and US1's rows.
 
 ## Phase 1: Setup
 
-- [ ] T001 In `gradle.properties` set `sonora.versionName=0.12.0-alpha` and `sonora.versionCode=12`, and commit that alone (AGENTS.md "Bump the app version first")
+- [X] T001 In `gradle.properties` set `sonora.versionName=0.12.0-alpha` and `sonora.versionCode=12`, and commit that alone (AGENTS.md "Bump the app version first")
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T002 Write the mapping tests in `TEST/data/KtorHubRepositorySnapshotTest.kt` and `TEST/data/HubEventMappingTest.kt`: every row of the table in [data-model.md](data-model.md#origin), an unrecognised `origin` string with `playable` present giving `Unknown` and `canBeKept = false` even when `source` is `EPHEMERAL`, `playable` absent (true), true and false. A kept `http` source has kind `Stream`, a kept station `Radio`. In `HubEventMappingTest` an `input.updated` with `origin: STORED` gives a source with origin `Kept`
-- [ ] T003 In `MAIN/domain/Models.kt` add `SourceOrigin.Kept`, `Source.canBeKept: Boolean = false` ("the hub itself said it is a run-time source, so it can keep it") and `Source.playable: Boolean = true`. In `MAIN/data/ApiMapping.kt` make `toSource()` follow [research R1](research.md#r1-reading-origin-and-telling-an-old-hub-from-an-unknown-origin). Do not map `unplayableReason`. In the same commit, keep kept sources in `SettingsBuilder`'s configured list, as today, until T010. Makes T002 pass
-- [ ] T004 [P] Write station identity tests: `stationId` and the `sameStation` table of [data-model.md](data-model.md#station-identity) in `TEST/domain/SourceKindTest.kt`; in `TEST/domain/StartPlaybackBuilderTest.kt`, `hideListedStations` leaves out a source at `radiobrowser://u1#label` when the station `u1` is shown; in `TEST/domain/RadioTest.kt`, `judgeRecent` accepts an input whose address has a label
-- [ ] T005 In `MAIN/domain/SourceKind.kt` add `stationId(uri)` ("the part after the scheme up to `#`, trimmed, lower case; null when that is empty") and make `sameStation` compare the ids. Every caller gets the rule. Makes T004 pass; `StartConsequenceTest` stays green
+- [X] T002 Write the mapping tests in `TEST/data/KtorHubRepositorySnapshotTest.kt` and `TEST/data/HubEventMappingTest.kt`: every row of the table in [data-model.md](data-model.md#origin), an unrecognised `origin` string with `playable` present giving `Unknown` and `canBeKept = false` even when `source` is `EPHEMERAL`, `playable` absent (true), true and false. A kept `http` source has kind `Stream`, a kept station `Radio`. In `HubEventMappingTest` an `input.updated` with `origin: STORED` gives a source with origin `Kept`
+- [X] T003 In `MAIN/domain/Models.kt` add `SourceOrigin.Kept`, `Source.canBeKept: Boolean = false` ("the hub itself said it is a run-time source, so it can keep it") and `Source.playable: Boolean = true`. In `MAIN/data/ApiMapping.kt` make `toSource()` follow [research R1](research.md#r1-reading-origin-and-telling-an-old-hub-from-an-unknown-origin). Do not map `unplayableReason`. In the same commit, keep kept sources in `SettingsBuilder`'s configured list, as today, until T010. Makes T002 pass
+- [X] T004 [P] Write station identity tests: `stationId` and the `sameStation` table of [data-model.md](data-model.md#station-identity) in `TEST/domain/SourceKindTest.kt`; in `TEST/domain/StartPlaybackBuilderTest.kt`, `hideListedStations` leaves out a source at `radiobrowser://u1#label` when the station `u1` is shown; in `TEST/domain/RadioTest.kt`, `judgeRecent` accepts an input whose address has a label
+- [X] T005 In `MAIN/domain/SourceKind.kt` add `stationId(uri)` ("the part after the scheme up to `#`, trimmed, lower case; null when that is empty") and make `sameStation` compare the ids. Every caller gets the rule. Makes T004 pass; `StartConsequenceTest` stays green
 
 **Checkpoint**: all tests pass; the only visible change is that a label no longer makes a station different.
 
