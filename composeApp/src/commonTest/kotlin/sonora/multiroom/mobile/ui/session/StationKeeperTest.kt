@@ -189,4 +189,18 @@ class StationKeeperTest {
         assertTrue(s.posted.isEmpty())
         assertNull(s.failures[screen])
     }
+
+    @Test
+    fun aLostAnswerWithNoLaterReadTrustsAKeptStateAlreadyReceived() = runTest {
+        val s = setup()
+        s.repo.actionDelayMs = 100
+        s.repo.actionResult = { unreachable }
+        s.keeper.keep(station, screen); runCurrent()
+        s.repo.snapshotResult = { HubResult.Ok(kept) }
+        s.session.requestRefresh(); runCurrent()
+        s.repo.snapshotResult = { unreachable }
+        advanceTimeBy(10_000); runCurrent()
+        assertTrue(s.keeping.isEmpty())
+        assertTrue(s.failures.isEmpty())
+    }
 }

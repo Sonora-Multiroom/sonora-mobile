@@ -117,6 +117,7 @@ class NowPlayingViewModel(
 
     private fun onPlayback(content: NowPlayingContent.Playback, s: SessionState.Connected) {
         lastTargetName = content.target.name
+        if (!finished) keeper.reattach(content.sourceId, owner)
         _state.update { current ->
             val sheet = current.sheet?.let { sheet ->
                 if (!content.moveVisible) return@let null
@@ -143,8 +144,9 @@ class NowPlayingViewModel(
     private fun end(targetName: String?) {
         if (finished) return
         finished = true
-        keeper.detach(owner)
         messages.post(if (targetName != null) "Playback on $targetName ended" else "Playback ended")
+        // After the notice: Rooms shows only the latest, and a failure not yet seen matters more.
+        keeper.detach(owner)
         _state.update { it.copy(exit = Exit.Ended(targetName), sheet = null) }
     }
 
@@ -180,7 +182,13 @@ class NowPlayingViewModel(
         session.release()
     }
 
-    fun consumeMessage() = _state.update { it.copy(message = null) }
+    /** A keep failure counts as said only once its message has been on screen. */
+    fun consumeMessage() {
+        val shown = _state.value.message
+        _state.update { it.copy(message = null) }
+        val failure = keeper.failures.value[owner] ?: return
+        if (shown == keepFailureMessage(failure)) keeper.consume(owner) else takeKeepFailure()
+    }
 
     fun consumeExit() = _state.update { it.copy(exit = null) }
 
@@ -271,7 +279,6 @@ class NowPlayingViewModel(
     private fun takeKeepFailure() {
         if (!visible) return
         val failure = keeper.failures.value[owner] ?: return
-        keeper.consume(owner)
         _state.update { it.copy(message = keepFailureMessage(failure)) }
     }
 

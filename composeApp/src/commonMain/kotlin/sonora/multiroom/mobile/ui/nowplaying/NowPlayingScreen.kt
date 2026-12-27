@@ -1,5 +1,7 @@
 package sonora.multiroom.mobile.ui.nowplaying
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import sonora.multiroom.mobile.domain.CardStatus
 import sonora.multiroom.mobile.domain.NowPlayingContent
 import sonora.multiroom.mobile.domain.Target
@@ -220,14 +222,19 @@ private fun PlaybackView(content: NowPlayingContent.Playback, state: NowPlayingU
     Column(modifier = Modifier.fillMaxWidth()) {
         // The chip lies over the panel, not inside it: the panel silences everything it holds.
         Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
-            KindPanel(content.kind, content.live)
-            keepChipState(content.keep, state.keeping)?.let { chip ->
-                KeepChip(
-                    chip,
-                    enabled = state.controlsEnabled,
-                    onKeep = actions.onKeep,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 6.dp),
-                )
+            val chip = keepChipState(content.keep, state.keeping)
+            // With a chip, the badge shares its row, so that large text wraps them instead of overlapping.
+            KindPanel(content.kind, content.live && chip == null)
+            if (chip != null) {
+                FlowRow(
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (content.live) LiveBadge(Modifier.clearAndSetSemantics { }) else Spacer(Modifier)
+                    KeepChip(chip, enabled = state.controlsEnabled, onKeep = actions.onKeep)
+                }
             }
         }
 

@@ -14,6 +14,14 @@ this machine.
 Test-first: the Foundational and US2 tests were run and seen to fail before the implementation. The
 US1 and US3 tests were written before it but not run on their own.
 
+After the code review, the same day: six findings fixed on top of `108c5de`. The same command exited 0 with
+1274 Android host tests, 0 failures. Five of the new tests were seen to fail before the fix. The on-device
+rows below ran before these fixes. With the fixed build on the Pixel 5, the chip was checked at font scale 1.0
+(where it was before, level with "Live stream") and 2.0 (the badge and the chip stacked, no overlap). The trash
+button change has not been seen on a phone.
+
+Not from this feature, seen at font scale 2.0: the Now Playing action row clips "Move to room…".
+
 ## On-device checks
 
 2026-12-27, Pixel 5 (chosen by the user), local debug build `0.12.0-alpha` of commit `278bd64`, production

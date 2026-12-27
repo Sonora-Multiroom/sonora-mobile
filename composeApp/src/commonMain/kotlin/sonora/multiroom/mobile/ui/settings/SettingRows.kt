@@ -206,7 +206,7 @@ fun KeptSourceSettingRow(item: Item<HubSourceRow>, controlsEnabled: Boolean, onT
         item, controlsEnabled, onToggle, 64.dp,
         tile = { SourceTile(item.row.kind, item.row.cannotPlay != null) },
         // The row is already dimmed whenever the button is off.
-        trailing = { TrashButton(item.row.name, enabled = controlsEnabled && !item.removing, onRemove) },
+        trailing = { TrashButton(item.row.name, enabled = controlsEnabled && !item.inFlight && !item.removing, onRemove) },
     ) { HubSourceLines(item) }
 }
 

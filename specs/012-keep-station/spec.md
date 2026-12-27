@@ -151,6 +151,10 @@ restart the hub; then open Start Playback and Settings → Sources.
   anything, and shows "Kept" if it is.
 - The keep request is still running and the user leaves Now Playing: the request finishes, and a
   failure is still said.
+- The hub lists a station source it cannot play because radio is not running: it can then play no
+  station, so Start Playback leaves out its radio part ("Find a radio station" and "Recent"), whatever
+  the radio extension reports. The station sources are listed with the reason, none hidden as shown
+  twice.
 - A kept source is removed while Start Playback has it selected: as for any source that disappears.
 - A configured station address may end in a label (`…#djfm` on the production hub). It is the same
   station as the one the radio screen gives without the label, also under "Recent" and where Start

@@ -934,6 +934,7 @@ class NowPlayingViewModelTest {
         assertEquals("Couldn't keep this station", s.ui.message)
         assertFalse(s.ui.keeping)
         assertEquals(KeepState.Offer, s.content().keep)
+        s.vm.consumeMessage(); runCurrent()
         assertTrue(s.keeper.failures.value.isEmpty())
         s.vm.onHidden()
     }
@@ -986,6 +987,45 @@ class NowPlayingViewModelTest {
         assertNull(s.ui.message)
         s.vm.onVisible(); runCurrent()
         assertEquals("Couldn't keep this station", s.ui.message)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aFailureStillOnScreenWhenThePlaybackEndsIsSaidOnRooms() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.vm.onKeep(); runCurrent()
+        assertEquals("Couldn't keep this station", s.ui.message)
+        s.refresh(stationSnapshot(playing = false)); runCurrent()
+        assertIs<Exit.Ended>(s.ui.exit)
+        assertEquals("Couldn't keep Jazz", s.posted.last())
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aShownFailureIsNotSaidAgain() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.vm.onKeep(); runCurrent()
+        s.vm.consumeMessage(); runCurrent()
+        assertNull(s.ui.message)
+        assertTrue(s.keeper.failures.value.isEmpty())
+        s.keeper.detach("screen"); runCurrent()
+        assertTrue(s.posted.isEmpty())
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aReopenedScreenTakesBackTheRunningRequest() = runViewModelTest {
+        val s = live(snapshot = stationSnapshot())
+        s.repo.actionResult = { refused }
+        s.repo.actionDelayMs = 100
+        s.keeper.keep(station, "left"); runCurrent()
+        s.keeper.detach("left")
+        s.refresh(stationSnapshot()); runCurrent()
+        advanceTimeBy(101); runCurrent()
+        assertEquals("Couldn't keep this station", s.ui.message)
+        assertTrue(s.posted.isEmpty())
         s.vm.onHidden()
     }
 }

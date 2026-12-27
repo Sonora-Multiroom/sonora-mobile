@@ -77,14 +77,20 @@ class StationKeeper(
                     true
                 }
                 // No usable answer: it may be kept all the same.
-                else -> session.awaitFreshSnapshot()?.sources
-                    ?.none { it.origin == SourceOrigin.Kept && sameStation(it.uri, source.uri) } ?: true
+                // With no later read, a kept state already received still proves it.
+                else -> (session.awaitFreshSnapshot() ?: (session.state.value as? SessionState.Connected)?.snapshot)
+                    ?.sources?.none { it.origin == SourceOrigin.Kept && sameStation(it.uri, source.uri) } ?: true
             }
             if (flights[source.id] !== flight) return@launch
             if (failed && error != null) report(flight.owner, keepFailure(error, source.name))
             flights.remove(source.id)
             _keeping.update { it - source.id }
         }
+    }
+
+    /** A screen opened again while the request of a screen that was left still runs. */
+    fun reattach(sourceId: String, owner: Any) {
+        flights[sourceId]?.let { if (it.owner == null) it.owner = owner }
     }
 
     private fun report(owner: Any?, failure: KeepFailure) {

@@ -19,6 +19,7 @@ import sonora.multiroom.mobile.domain.Station
 import sonora.multiroom.mobile.domain.hideListedStations
 import sonora.multiroom.mobile.domain.radioRows
 import sonora.multiroom.mobile.domain.stationDisplayName
+import sonora.multiroom.mobile.domain.stationsCannotPlay
 import sonora.multiroom.mobile.domain.Target
 import sonora.multiroom.mobile.ui.session.Connection
 import sonora.multiroom.mobile.ui.session.HubSession
@@ -193,6 +194,8 @@ class StartPlaybackViewModel(
     /** New content: prune what vanished, apply the opening preselection once, refresh derived fields. */
     private fun rebuild(content: StartPlaybackContent) {
         baseContent = content
+        // Dropped for good, as under an offer that is gone.
+        if (stationsCannotPlay()) clearStation()
         val fixed = fixedTarget?.let { t ->
             snapshot?.let { FixedTarget.of(it, t, savedState.get<String>(FIXED_NAME_KEY)) }
                 ?.also { savedState[FIXED_NAME_KEY] = it.name }
@@ -219,13 +222,17 @@ class StartPlaybackViewModel(
         else -> (checkLink(s.linkText) as? LinkCheck.Valid)?.let { StartWhat.Link(it.uri) }
     }
 
+    private fun stationsCannotPlay() = snapshot?.let { stationsCannotPlay(it.sources) } == true
+
     /** Fields that follow from the others: the Play label, the consequence, whether Play can be tapped. */
     private fun derive(s: StartPlaybackUiState): StartPlaybackUiState {
-        // A chosen station counts only while the hub offers radio; everything below reads this one value.
-        val station = rawStation?.takeIf { offer == RadioOffer.Offered }
+        // A chosen station counts only while the hub offers radio and can play stations; everything below
+        // reads these two values.
+        val radioOffered = offer == RadioOffer.Offered && !stationsCannotPlay()
+        val station = rawStation?.takeIf { radioOffered }
         val pendingElsewhere = other?.let(::otherStartOf)
         val rows = radioRows(
-            offer == RadioOffer.Offered, recent,
+            radioOffered, recent,
             if (pendingElsewhere != null) pendingElsewhere.station else station,
         )
         val shownSourceId = if (pendingElsewhere != null) pendingElsewhere.sourceId else s.selectedSourceId

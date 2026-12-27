@@ -1533,4 +1533,40 @@ class StartPlaybackViewModelTest {
         assertNull(s.ui.cannotPlay)
         s.vm.onHidden()
     }
+
+    private fun keptMango(playable: Boolean) = snapshot(
+        sources = listOf(
+            source("jazz", "Jazz24"),
+            stationInput("kept").copy(origin = SourceOrigin.Kept, playable = playable),
+        ),
+    )
+
+    @Test
+    fun whileTheHubCannotPlayStationsARecentOneIsNotOfferedAndItsSourceStaysListed() = runViewModelTest {
+        val s = live(radio = true, snapshot = keptMango(false), store = InMemoryRadioStore(recent = listOf(mango)))
+        assertNull(s.ui.radio)
+        assertEquals(CannotPlay.RadioNotRunning, s.ui.content?.sources?.first { it.id == "kept" }?.cannotPlay)
+
+        s.refresh(keptMango(true)); runCurrent()
+        assertEquals(listOf(mango), s.ui.radio?.recent)
+        s.vm.onHidden()
+    }
+
+    @Test
+    fun aChosenStationIsDroppedOnceTheHubCannotPlayStations() = runViewModelTest {
+        val s = live(radio = true, snapshot = keptMango(true))
+        s.vm.onSelectTarget(bedroom)
+        s.picker.pick(mango); runCurrent()
+        assertTrue(s.ui.playEnabled)
+
+        s.refresh(keptMango(false)); runCurrent()
+        assertNull(s.ui.selectedStation)
+        assertFalse(s.ui.playEnabled)
+        s.vm.onPlay(); runCurrent()
+        assertTrue(s.repo.calls.none { it.name == "playLink" })
+
+        s.refresh(keptMango(true)); runCurrent()
+        assertNull(s.ui.selectedStation)
+        s.vm.onHidden()
+    }
 }
